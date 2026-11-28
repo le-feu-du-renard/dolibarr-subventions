@@ -1,0 +1,2 @@
+ALTER TABLE llx_subventions_dispositif_projet ADD UNIQUE INDEX uk_subventions_dispositif_projet (fk_dispositif, fk_project);
+ALTER TABLE llx_subventions_dispositif_projet ADD INDEX idx_subventions_dispositif_projet_project (fk_project);

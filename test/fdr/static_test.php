@@ -19,7 +19,8 @@ function check($label, $ok, $detail = '')
 }
 
 // 1. The keys of the fork, in the five languages
-$keys = array('STATUS_SPOTTED', 'StatusInPreparation', 'InitialStatus', 'InitialStatusHelp', 'PrepareRequest', 'SetAside', 'BackToSpotted', 'DepositDeadline', 'DepositDeadlineHelp', 'DefaultCarrier', 'DefaultCarrierHelp', 'SpottedSubsidies');
+$keys = array('STATUS_SPOTTED', 'StatusInPreparation', 'InitialStatus', 'InitialStatusHelp', 'PrepareRequest', 'SetAside', 'BackToSpotted', 'DepositDeadline', 'DepositDeadlineHelp', 'DefaultCarrier', 'DefaultCarrierHelp', 'SpottedSubsidies',
+	'MenuSchemes', 'FundingScheme', 'SchemeFunderKind', 'SchemeNature', 'SchemeStatusNew', 'SchemeStatusStudy', 'SchemeStatusRetained', 'SchemeStatusAside', 'SchemeStatusClosed', 'Relevance', 'RelevanceHigh', 'DecisionApply', 'MakeSubsidy', 'ProjectFundingTab', 'SchemesToStudy', 'UpcomingDeadlines');
 foreach (array('fr_FR', 'en_US', 'de_DE', 'es_ES', 'it_IT') as $lang) {
 	$text = (string) @file_get_contents($dir.'/langs/'.$lang.'/subventions.lang');
 	$missing = array();

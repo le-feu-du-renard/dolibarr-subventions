@@ -149,7 +149,7 @@ class modSubventions extends DolibarrModules
 		$this->editor_squarred_logo = 'logo_disQutons.png@subventions';					// Must be image filename into the module/img directory followed with @modulename. Example: 'myimage.png@subventions'
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated', 'experimental_deprecated' or a version string like 'x.y.z'
-		$this->version = '1.3.1-fdr.3'; // fork le-feu-du-renard, see README « Cette copie »
+		$this->version = '1.3.1-fdr.4'; // fork le-feu-du-renard, see README « Cette copie »
 		// Url to the file with your last numberversion of this module
 		//$this->url_last_version = 'http://www.example.com/versionmodule.txt';
 
@@ -301,6 +301,10 @@ class modSubventions extends DolibarrModules
 
 		// Array to add new pages in new tabs
 		/* BEGIN MODULEBUILDER TABS */
+		// Tab "Financements" of a project: the schemes reviewed for it, its subsidies (fork le-feu-du-renard)
+		$this->tabs = array(
+			array('data' => 'project:+subventionsfinancements:ProjectFundingTab:subventions@subventions:$user->hasRight("subventions", "dispositif", "read") || $user->hasRight("subventions", "subvention", "read"):/subventions/tabs/project_financements.php?id=__ID__'),
+		);
 		//$this->tabs = array();
 		//$this->tabs[] = array('data' => 'thirdparty:+tabsub:Subventions:subventions@subventions:1:/subventions/subvention_list.php?search_fk_soc=__ID__');
 		
@@ -463,6 +467,23 @@ class modSubventions extends DolibarrModules
 		$this->rights[$r][0] = $this->numero . sprintf('%02d', (2 * 10) + 2 + 1);
 		$this->rights[$r][1] = $langs->trans('RightsDeletePayment');
 		$this->rights[$r][4] = 'paiement';
+		$this->rights[$r][5] = 'delete';
+		$r++;
+
+		// Catalogue of the funding schemes (fork le-feu-du-renard, 1.3.1-fdr.4)
+		$this->rights[$r][0] = $this->numero . sprintf('%02d', (3 * 10) + 0 + 1);
+		$this->rights[$r][1] = 'Lire le catalogue des dispositifs de financement';
+		$this->rights[$r][4] = 'dispositif';
+		$this->rights[$r][5] = 'read';
+		$r++;
+		$this->rights[$r][0] = $this->numero . sprintf('%02d', (3 * 10) + 1 + 1);
+		$this->rights[$r][1] = 'Créer, modifier et passer en revue les dispositifs de financement';
+		$this->rights[$r][4] = 'dispositif';
+		$this->rights[$r][5] = 'write';
+		$r++;
+		$this->rights[$r][0] = $this->numero . sprintf('%02d', (3 * 10) + 2 + 1);
+		$this->rights[$r][1] = 'Supprimer des dispositifs de financement';
+		$this->rights[$r][4] = 'dispositif';
 		$this->rights[$r][5] = 'delete';
 		$r++;
 
@@ -712,6 +733,30 @@ class modSubventions extends DolibarrModules
 			'object' => 'Financement'
 		);*/
 		/* END MODULEBUILDER LEFTMENU FINANCEMENT */
+		/* BEGIN LEFTMENU DISPOSITIF (fork le-feu-du-renard) */
+		foreach (array(
+			array('fk_mainmenu=subventions', 'dispositif', 'MenuSchemes', '/subventions/dispositif_list.php?leftmenu=dispositif'),
+			array('fk_mainmenu=subventions,fk_leftmenu=dispositif', 'dispositif_new', 'MenuNewScheme', '/subventions/dispositif_card.php?action=create&leftmenu=dispositif'),
+			array('fk_mainmenu=subventions,fk_leftmenu=dispositif', 'dispositif_study', 'MenuSchemesToStudy', '/subventions/dispositif_list.php?search_status=0,1&leftmenu=dispositif'),
+			array('fk_mainmenu=subventions,fk_leftmenu=dispositif', 'dispositif_retained', 'MenuSchemesRetained', '/subventions/dispositif_list.php?search_status=2&leftmenu=dispositif'),
+		) as $entry) {
+			$this->menu[$r++] = array(
+				'fk_menu' => $entry[0],
+				'type' => 'left',
+				'titre' => $entry[2],
+				'prefix' => $entry[1] === 'dispositif' ? img_picto('', 'fa-binoculars', 'class="paddingright pictofixedwidth valignmiddle"') : '',
+				'mainmenu' => 'subventions',
+				'leftmenu' => $entry[1],
+				'url' => $entry[3],
+				'langs' => 'subventions@subventions',
+				'position' => $r,
+				'enabled' => 'isModEnabled("subventions")',
+				'perms' => $entry[1] === 'dispositif_new' ? '$user->hasRight("subventions", "dispositif", "write")' : '$user->hasRight("subventions", "dispositif", "read")',
+				'target' => '',
+				'user' => 0,
+			);
+		}
+		/* END LEFTMENU DISPOSITIF */
 		/* BEGIN MODULEBUILDER LEFTMENU PAIEMENT */
 		$this->menu[$r++] = array(
 			'fk_menu' => 'fk_mainmenu=subventions',
@@ -1198,6 +1243,8 @@ class modSubventions extends DolibarrModules
 		}
 		$this->addColumnIfMissing('c_subventions_financeur', 'use_subledger', array('type' => 'tinyint', 'default' => 1, 'null' => 'NOT NULL'), 'AFTER accountancy_code_receivable');
 
+		// Subventions : dispositif d'origine (fork le-feu-du-renard, 1.3.1-fdr.4)
+		$this->addColumnIfMissing('subventions_subvention', 'fk_dispositif', $integer, 'AFTER fk_project');
 		// Subventions : date limite de dépôt (fork le-feu-du-renard, 1.3.1-fdr.2)
 		$this->addColumnIfMissing('subventions_subvention', 'date_limite_depot', $date, 'AFTER date_attendue');
 

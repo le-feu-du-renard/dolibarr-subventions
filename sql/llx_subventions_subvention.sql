@@ -28,6 +28,7 @@ CREATE TABLE llx_subventions_subvention(
 	total_ttc double DEFAULT NULL, 
 	fk_soc integer NOT NULL, 
 	fk_project integer, 
+	fk_dispositif integer, 
 	description text, 
 	evaluation text, 
 	date_d_projet date, 

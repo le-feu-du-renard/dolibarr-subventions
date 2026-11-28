@@ -1,4 +1,16 @@
 # CHANGELOG MODULE SUBVENTIONS POUR [DOLIBARR ERP CRM](https://www.dolibarr.org)
+## 1.3.1-fdr.4 (copie Le feu du renard, 2026-11-28)
+
+**En clair** : un **catalogue des dispositifs de financement** (appels à projets, aides, programmes de fondations, prêts, plateformes) : chacun a son état de veille (nouveau, à étudier, retenu, écarté, clos), sa **revue par projet** (pertinence, raisons, montant possible, décision) et, d'un clic, la **demande** qu'on en tire pour un projet. Un onglet **Financements** sur la fiche d'un projet montre les dispositifs qui peuvent le financer et ses demandes ; le tableau de bord liste les dispositifs à étudier et les dates limites des 60 prochains jours.
+
+- ADD objet `Dispositif` (`class/dispositif.class.php`, tables `llx_subventions_dispositif` et `llx_subventions_dispositif_projet`), fiche `dispositif_card.php`, liste `dispositif_list.php`, menus « Dispositifs », droits `subventions/dispositif` (lire, écrire, supprimer : 17332131 à 17332133).
+- ADD revue par projet (une par projet, remplacée ; « revu par » une personne ou l'assistant) ; « Créer la demande » : une subvention repérée liée au dispositif (`fk_dispositif`, colonne ajoutée à l'activation), avec sa date limite et, si le financeur et sa sorte sont connus, un financement brouillon du montant de la revue ; le dispositif passe « retenu ».
+- ADD import par une source (`importFromSource()`, clé unique source + identifiant) : un nouveau dispositif arrive « nouveau » ; relu, il ne reçoit que ses champs vides, sa date limite, sa prochaine session et sa date de vérification ; écarté ou clos, il n'est plus touché. Le travail de l'équipe n'est jamais défait.
+- ADD onglet « Financements » du projet (`tabs/project_financements.php`), blocs « Dispositifs à étudier » et « Dates limites à venir » du tableau de bord.
+- ADD API : `GET/POST dispositifs`, `POST dispositifs/import`, `GET/PUT/DELETE dispositifs/{id}`, `POST dispositifs/{id}/watch` (study, retained, closed), `/setaside` (motif), `POST dispositifs/{id}/reviews`, `DELETE dispositifs/{id}/reviews/{project}`, `POST dispositifs/{id}/subsidies`.
+- Les écrans du dispositif contrôlent toujours les droits (le gabarit de ModuleBuilder les coupait par défaut).
+- Libellés en français et en anglais (l'anglais en attendant pour l'allemand, l'espagnol et l'italien) ; test `test/fdr/dispositif_test.php`.
+
 ## 1.3.1-fdr.3 (copie Le feu du renard, 2026-11-28)
 
 **En clair** : une API REST permet à un autre outil (un site, l'assistant, une veille) de lire et de saisir les subventions : repérer un appel, préparer et déposer une demande, ajouter ses financements, enregistrer l'accord ou le refus, la répartir sur les projets. Les versements restent saisis à l'écran (ils touchent la banque).

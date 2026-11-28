@@ -139,6 +139,7 @@ class Subvention extends CommonObject
 		"total_ttc" => array("type" => "price", "label" => "TotalTTC", "enabled" => "1", 'position' => 48, 'notnull' => 0, "visible" => "0", "default" => "null", "isameasure" => "1", "validate" => "1",),
 		"fk_soc" => array("type" => "integer:Societe:societe/class/societe.class.php:1:((status:=:1) AND (entity:IN:__SHARED_ENTITIES__))", "label" => "ThirdParty", "picto" => "company", "enabled" => "isModEnabled('societe')", 'position' => 50, 'notnull' => 1, "visible" => "1", "index" => "1", "css" => "maxwidth500 widthcentpercentminusxx", "csslist" => "tdoverflowmax150", "help" => "SubventionThirdPartyHelp", "validate" => "1",),
 		"fk_project" => array("type" => "integer:Project:projet/class/project.class.php:1:((fk_statut:=:1) AND (entity:IN:__SHARED_ENTITIES__))", "label" => "Project", "picto" => "project", "enabled" => "isModEnabled('project')", 'position' => 52, 'notnull' => -1, "visible" => "-1", "index" => "1", "css" => "maxwidth500 widthcentpercentminusxx", "csslist" => "tdoverflowmax150", "validate" => "1", "help" => "SubventionProjectHelp",),
+		"fk_dispositif" => array("type" => "integer:Dispositif:/subventions/class/dispositif.class.php", "label" => "FundingScheme", "picto" => "fa-binoculars", "enabled" => "1", 'position' => 56, 'notnull' => -1, "visible" => "1", "index" => "1", "help" => "FundingSchemeHelp", "css" => "maxwidth500 widthcentpercentminusxx"),
 		"description" => array("type" => "text", "label" => "Description", "enabled" => "1", 'position' => 60, 'notnull' => 0, "visible" => "3", "validate" => "1", "help" => "SubventionDescriptionHelp",),
 		"evaluation" => array("type" => "text", "label" => "EvaluationCriteria", "enabled" => "1", 'position' => 80, 'notnull' => 0, "visible" => "3", "validate" => "1", "help" => "SubventionEvaluationHelp",),
 		"date_d_projet" => array("type" => "date", "label" => "BeginProjectDate", "enabled" => "1", 'position' => 70, 'notnull' => 0, "visible" => "1", "validate" => "1", "help" => "DateStartProjectHelp",),
@@ -171,6 +172,7 @@ class Subvention extends CommonObject
 	public $fk_soc;
 	public $socid;
 	public $fk_project;
+	public $fk_dispositif;
 	public $description;
 	public $evaluation;
 	public $date_d_projet;

@@ -33,6 +33,7 @@ use Luracast\Restler\RestException;
 dol_include_once('/subventions/class/subvention.class.php');
 dol_include_once('/subventions/class/financement.class.php');
 dol_include_once('/subventions/class/subventionproject.class.php');
+dol_include_once('/subventions/class/dispositif.class.php');
 dol_include_once('/subventions/lib/subventions.lib.php');
 
 /**
@@ -47,7 +48,10 @@ class Subventions extends DolibarrApi
 	private static $SUBSIDY_FIELDS = array('label', 'fk_soc', 'fk_project', 'description', 'evaluation', 'date_attendue', 'date_limite_depot', 'date_d_projet', 'date_f_projet', 'date_bilan', 'note_public', 'note_private');
 
 	/** @var string[] Date fields, given as 'YYYY-MM-DD' or a timestamp */
-	private static $DATE_FIELDS = array('date_attendue', 'date_limite_depot', 'date_d_projet', 'date_f_projet', 'date_bilan', 'date_engagement');
+	private static $DATE_FIELDS = array('date_attendue', 'date_limite_depot', 'date_d_projet', 'date_f_projet', 'date_bilan', 'date_engagement', 'date_ouverture', 'date_limite', 'date_verification');
+
+	/** @var string[] Fields of a funding scheme a client may write */
+	private static $SCHEME_FIELDS = array('label', 'fk_soc', 'fk_financeur', 'nature', 'recurrence', 'date_ouverture', 'date_limite', 'prochaine_session', 'montant_min', 'montant_max', 'taux_max', 'cofinancement', 'association_eligible', 'porteurs_eligibles', 'depenses_eligibles', 'criteres', 'zone', 'description', 'url', 'contact_public', 'date_verification', 'note_public', 'note_private');
 
 	/**
 	 * Constructor
@@ -578,7 +582,455 @@ class Subventions extends DolibarrApi
 		return array('success' => array('code' => 200, 'message' => 'Share removed'));
 	}
 
+	// -------------------------------------------------------- funding schemes
+
+	/**
+	 * List the funding schemes of the catalogue
+	 *
+	 * @param string $status          Watch statuses, separated by commas (0 new, 1 to study, 2 retained, 3 set aside, 4 closed)
+	 * @param int    $project         Only the schemes reviewed for this project
+	 * @param int    $min_relevance   With project: the minimum relevance (0 to 3)
+	 * @param string $deadline_before Only the schemes whose deadline is before this day, 'YYYY-MM-DD'
+	 * @param string $sqlfilters      Other criteria, Universal Search Syntax on the fields t.*
+	 * @param int    $limit           Limit (100 by default)
+	 * @param int    $page            Page, from 0
+	 * @return array                  Schemes, with their reviews
+	 *
+	 * @url GET dispositifs
+	 * @throws RestException 400 Bad filter
+	 * @throws RestException 403 Not allowed
+	 */
+	public function listSchemes($status = '', $project = 0, $min_relevance = 0, $deadline_before = '', $sqlfilters = '', $limit = 100, $page = 0)
+	{
+		$this->requireRight('dispositif', 'read');
+		$sql = 'SELECT t.rowid FROM '.MAIN_DB_PREFIX.'subventions_dispositif as t';
+		$sql .= ' WHERE t.entity IN ('.getEntity('dispositif').')';
+		if ($status !== '') {
+			$codes = array_filter(array_map('trim', explode(',', $status)), 'is_numeric');
+			if (!$codes) {
+				throw new RestException(400, 'status: numbers separated by commas');
+			}
+			$sql .= ' AND t.status IN ('.$this->db->sanitize(implode(',', array_map('intval', $codes))).')';
+		}
+		if ((int) $project > 0) {
+			$sql .= ' AND EXISTS (SELECT 1 FROM '.MAIN_DB_PREFIX.'subventions_dispositif_projet as r WHERE r.fk_dispositif = t.rowid';
+			$sql .= ' AND r.fk_project = '.((int) $project).' AND r.pertinence >= '.((int) $min_relevance).')';
+		}
+		if ($deadline_before !== '') {
+			$sql .= " AND t.date_limite IS NOT NULL AND t.date_limite <= '".$this->db->idate($this->day($deadline_before, 'deadline_before'))."'";
+		}
+		if ($sqlfilters) {
+			$errormessage = '';
+			$sql .= forgeSQLFromUniversalSearchCriteria($sqlfilters, $errormessage);
+			if ($errormessage) {
+				throw new RestException(400, 'Error in sqlfilters: '.$errormessage);
+			}
+		}
+		$limit = max(1, min(1000, (int) $limit));
+		$sql .= ' ORDER BY t.date_limite IS NULL, t.date_limite ASC, t.rowid DESC'.$this->db->plimit($limit, $limit * max(0, (int) $page));
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			throw new RestException(503, $this->db->lasterror());
+		}
+		$list = array();
+		while ($obj = $this->db->fetch_object($resql)) {
+			$scheme = new Dispositif($this->db);
+			if ($scheme->fetch((int) $obj->rowid) > 0) {
+				$list[] = $this->schemeData($scheme);
+			}
+		}
+
+		return $list;
+	}
+
+	/**
+	 * Get a funding scheme, with its reviews and its subsidies
+	 *
+	 * @param int $id Id of the scheme
+	 * @return array
+	 *
+	 * @url GET dispositifs/{id}
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 404 Not found
+	 */
+	public function getScheme($id)
+	{
+		$this->requireRight('dispositif', 'read');
+
+		return $this->schemeData($this->fetchScheme($id));
+	}
+
+	/**
+	 * Add a funding scheme to the catalogue, by hand (status: to study)
+	 *
+	 * Fields: label (required), fk_soc (the funder), fk_financeur (kind: code
+	 * or id), nature, recurrence, dates 'YYYY-MM-DD' (date_ouverture,
+	 * date_limite, date_verification), prochaine_session, montant_min,
+	 * montant_max, taux_max, cofinancement, association_eligible (1 yes, 0 no,
+	 * 2 to check), porteurs_eligibles, depenses_eligibles, criteres, zone,
+	 * description, url, contact_public, note_public, note_private.
+	 *
+	 * @param array $request_data Fields of the scheme
+	 * @return int                Id of the scheme
+	 *
+	 * @url POST dispositifs
+	 * @throws RestException 400 Bad value
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 500 Error when creating
+	 */
+	public function postScheme($request_data = null)
+	{
+		$this->requireRight('dispositif', 'write');
+		$scheme = new Dispositif($this->db);
+		$this->fillScheme($scheme, (array) $request_data);
+		if (trim((string) $scheme->label) === '') {
+			throw new RestException(400, 'label is required');
+		}
+		$scheme->status = Dispositif::STATUS_STUDY;
+		if ($scheme->create(DolibarrApiAccess::$user) <= 0) {
+			throw new RestException(500, 'Error when creating the scheme', array_merge(array($scheme->error), (array) $scheme->errors));
+		}
+
+		return (int) $scheme->id;
+	}
+
+	/**
+	 * Create or refresh a scheme found by a source (the watch), keyed by source and source_id
+	 *
+	 * A new scheme is created with the status "new". An existing one gets only
+	 * its empty fields, and its deadline, next session and date of check when
+	 * they move; a scheme set aside or closed is left alone (excluded). The
+	 * work of the team is never undone.
+	 *
+	 * @param array $request_data Fields of the scheme (as POST dispositifs), with source and source_id
+	 * @return array              {"id": id, "action": created | updated | unchanged | excluded}
+	 *
+	 * @url POST dispositifs/import
+	 * @throws RestException 400 Bad value
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 500 Error when writing
+	 */
+	public function importScheme($request_data = null)
+	{
+		$this->requireRight('dispositif', 'write');
+		$data = (array) $request_data;
+		$source = trim((string) ($data['source'] ?? ''));
+		$sourceid = trim((string) ($data['source_id'] ?? ''));
+		if (!preg_match('/^[a-z0-9_-]{1,32}$/', $source) || $sourceid === '' || strlen($sourceid) > 128) {
+			throw new RestException(400, 'source (a-z, 0-9, - and _, 32 at most) and source_id (128 at most) are required');
+		}
+		unset($data['source'], $data['source_id']);
+		$probe = new Dispositif($this->db);
+		$this->fillScheme($probe, $data);
+		$fields = array('source' => $source, 'source_id' => $sourceid);
+		foreach (self::$SCHEME_FIELDS as $field) {
+			if (array_key_exists($field, $data)) {
+				$fields[$field] = $probe->$field;
+			}
+		}
+		$scheme = new Dispositif($this->db);
+		list($id, $done) = $scheme->importFromSource(DolibarrApiAccess::$user, $fields);
+		if ($id <= 0) {
+			throw new RestException(500, 'Error when importing the scheme', array_merge(array($scheme->error), (array) $scheme->errors));
+		}
+
+		return array('id' => (int) $id, 'action' => $done);
+	}
+
+	/**
+	 * Update a funding scheme (not its status: see watch and setaside)
+	 *
+	 * @param int   $id           Id of the scheme
+	 * @param array $request_data Fields to change (as POST dispositifs)
+	 * @return array              The scheme
+	 *
+	 * @url PUT dispositifs/{id}
+	 * @throws RestException 400 Bad value
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 404 Not found
+	 * @throws RestException 500 Error when updating
+	 */
+	public function putScheme($id, $request_data = null)
+	{
+		$this->requireRight('dispositif', 'write');
+		$scheme = $this->fetchScheme($id);
+		$this->fillScheme($scheme, (array) $request_data);
+		if (trim((string) $scheme->label) === '') {
+			throw new RestException(400, 'label cannot be empty');
+		}
+		if ($scheme->update(DolibarrApiAccess::$user) <= 0) {
+			throw new RestException(500, 'Error when updating the scheme', array_merge(array($scheme->error), (array) $scheme->errors));
+		}
+
+		return $this->schemeData($this->fetchScheme($id));
+	}
+
+	/**
+	 * Change the watch status of a scheme: study, retained or closed
+	 *
+	 * @param int    $id     Id of the scheme
+	 * @param string $status study, retained or closed {@from body} {@choice study,retained,closed}
+	 * @return array         The scheme
+	 *
+	 * @url POST dispositifs/{id}/watch
+	 * @throws RestException 400 Bad status
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 404 Not found
+	 * @throws RestException 409 Already in this status
+	 */
+	public function watchScheme($id, $status)
+	{
+		$this->requireRight('dispositif', 'write');
+		$codes = array('study' => Dispositif::STATUS_STUDY, 'retained' => Dispositif::STATUS_RETAINED, 'closed' => Dispositif::STATUS_CLOSED);
+		if (!isset($codes[$status])) {
+			throw new RestException(400, 'status: study, retained or closed');
+		}
+		$scheme = $this->fetchScheme($id);
+		$result = $scheme->setWatchStatus(DolibarrApiAccess::$user, $codes[$status]);
+		if ($result < 0) {
+			throw new RestException(500, 'Error when changing the status', array_merge(array($scheme->error), (array) $scheme->errors));
+		}
+		if ($result == 0) {
+			throw new RestException(409, 'The scheme is already in this status');
+		}
+
+		return $this->schemeData($this->fetchScheme($id));
+	}
+
+	/**
+	 * Set a scheme aside, with the reason: the watch never brings it back
+	 *
+	 * @param int    $id     Id of the scheme
+	 * @param string $reason Why {@from body}
+	 * @return array         The scheme
+	 *
+	 * @url POST dispositifs/{id}/setaside
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 404 Not found
+	 * @throws RestException 409 Already set aside
+	 */
+	public function setAsideScheme($id, $reason = '')
+	{
+		$this->requireRight('dispositif', 'write');
+		$scheme = $this->fetchScheme($id);
+		$result = $scheme->setAside(DolibarrApiAccess::$user, dol_string_nohtmltag((string) $reason));
+		if ($result < 0) {
+			throw new RestException(500, 'Error when setting the scheme aside', array_merge(array($scheme->error), (array) $scheme->errors));
+		}
+		if ($result == 0) {
+			throw new RestException(409, 'The scheme is already set aside');
+		}
+
+		return $this->schemeData($this->fetchScheme($id));
+	}
+
+	/**
+	 * Review a scheme for a project (one review per project, replaced)
+	 *
+	 * @param int    $id         Id of the scheme
+	 * @param int    $project    Id of the project {@from body}
+	 * @param int    $relevance  0 none, 1 low, 2 medium, 3 high {@from body} {@min 0} {@max 3}
+	 * @param string $reasons    Why {@from body}
+	 * @param float  $amount     Amount the project could ask {@from body}
+	 * @param string $decision   etudier, candidater or non {@from body} {@choice etudier,candidater,non}
+	 * @param string $reviewer   Who reviewed: "assistant" for the assistant; the user by default {@from body}
+	 * @return array             The scheme
+	 *
+	 * @url POST dispositifs/{id}/reviews
+	 * @throws RestException 400 Bad value
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 404 Not found
+	 */
+	public function postReview($id, $project, $relevance, $reasons = '', $amount = null, $decision = 'etudier', $reviewer = '')
+	{
+		$this->requireRight('dispositif', 'write');
+		$scheme = $this->fetchScheme($id);
+		$this->checkProject((int) $project, true);
+		if ($amount !== null && $amount !== '' && (!is_numeric($amount) || (float) $amount < 0)) {
+			throw new RestException(400, 'amount: a positive amount');
+		}
+		$reviewer = preg_replace('/[^\p{L}\p{N} ._-]/u', '', (string) $reviewer);
+		if ($scheme->setReview(DolibarrApiAccess::$user, (int) $project, (int) $relevance, dol_string_nohtmltag((string) $reasons, 0), $amount, (string) $decision, (string) $reviewer) < 0) {
+			throw new RestException(400, 'Review refused: '.$scheme->error);
+		}
+
+		return $this->schemeData($this->fetchScheme($id));
+	}
+
+	/**
+	 * Remove the review of a project
+	 *
+	 * @param int $id      Id of the scheme
+	 * @param int $project Id of the project
+	 * @return array       The scheme
+	 *
+	 * @url DELETE dispositifs/{id}/reviews/{project}
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 404 Not found
+	 */
+	public function deleteReview($id, $project)
+	{
+		$this->requireRight('dispositif', 'write');
+		$scheme = $this->fetchScheme($id);
+		if (!isset($scheme->getReviews()[(int) $project])) {
+			throw new RestException(404, 'No review of this project');
+		}
+		$scheme->deleteReview((int) $project);
+
+		return $this->schemeData($this->fetchScheme($id));
+	}
+
+	/**
+	 * Make a spotted subsidy from a scheme for a project (with a draft funding when the funder is known); the scheme becomes retained
+	 *
+	 * @param int $id      Id of the scheme
+	 * @param int $project Id of the project {@from body}
+	 * @return int         Id of the subsidy
+	 *
+	 * @url POST dispositifs/{id}/subsidies
+	 * @throws RestException 400 Bad value
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 404 Not found
+	 */
+	public function makeSubsidy($id, $project)
+	{
+		$this->requireRight('dispositif', 'write');
+		$this->requireRight('subvention', 'write');
+		$scheme = $this->fetchScheme($id);
+		$this->checkProject((int) $project, true);
+		$subid = $scheme->createSubsidy(DolibarrApiAccess::$user, (int) $project);
+		if ($subid <= 0) {
+			throw new RestException(500, 'Error when making the subsidy', array_merge(array($scheme->error), (array) $scheme->errors));
+		}
+
+		return (int) $subid;
+	}
+
+	/**
+	 * Delete a scheme and its reviews (its subsidies stay, without the link)
+	 *
+	 * @param int $id Id of the scheme
+	 * @return array  Result
+	 *
+	 * @url DELETE dispositifs/{id}
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 404 Not found
+	 */
+	public function deleteScheme($id)
+	{
+		$this->requireRight('dispositif', 'delete');
+		$scheme = $this->fetchScheme($id);
+		if ($scheme->delete(DolibarrApiAccess::$user) <= 0) {
+			throw new RestException(500, 'Error when deleting the scheme', array_merge(array($scheme->error), (array) $scheme->errors));
+		}
+
+		return array('success' => array('code' => 200, 'message' => 'Scheme deleted'));
+	}
+
 	// ------------------------------------------------------------------ helpers
+
+	/**
+	 * @param int $id Id of the scheme
+	 * @return Dispositif
+	 * @throws RestException 404
+	 */
+	private function fetchScheme($id)
+	{
+		$scheme = new Dispositif($this->db);
+		if ((int) $id <= 0 || $scheme->fetch((int) $id) <= 0) {
+			throw new RestException(404, 'Scheme not found');
+		}
+		if (!in_array((int) $scheme->entity, array_map('intval', explode(',', getEntity('dispositif'))), true)) {
+			throw new RestException(404, 'Scheme not found');
+		}
+
+		return $scheme;
+	}
+
+	/**
+	 * Copy the allowed fields of a scheme
+	 *
+	 * @param Dispositif $scheme Scheme
+	 * @param array      $data   Request
+	 * @return void
+	 * @throws RestException 400
+	 */
+	private function fillScheme($scheme, $data)
+	{
+		foreach ($data as $field => $value) {
+			if (!in_array($field, self::$SCHEME_FIELDS, true)) {
+				throw new RestException(400, 'Field '.$field.' cannot be written');
+			}
+			if ($value === null || $value === '') {
+				$scheme->$field = null;
+			} elseif (in_array($field, self::$DATE_FIELDS, true)) {
+				$scheme->$field = $this->day($value, $field);
+			} elseif ($field === 'fk_soc') {
+				if (!$this->thirdpartyExists((int) $value)) {
+					throw new RestException(400, 'fk_soc: no such third party');
+				}
+				$scheme->fk_soc = (int) $value;
+			} elseif ($field === 'fk_financeur') {
+				$scheme->fk_financeur = $this->funderKind($value);
+			} elseif (in_array($field, array('montant_min', 'montant_max', 'taux_max'), true)) {
+				if (!is_numeric($value) || (float) $value < 0) {
+					throw new RestException(400, $field.': a positive number');
+				}
+				$scheme->$field = (float) $value;
+			} elseif ($field === 'association_eligible') {
+				if (!in_array((string) $value, array('0', '1', '2'), true)) {
+					throw new RestException(400, 'association_eligible: 1 yes, 0 no, 2 to check');
+				}
+				$scheme->$field = (int) $value;
+			} elseif (in_array($field, array('nature', 'recurrence'), true)) {
+				if (!array_key_exists((string) $value, $scheme->fields[$field]['arrayofkeyval'])) {
+					throw new RestException(400, $field.': one of '.implode(', ', array_keys($scheme->fields[$field]['arrayofkeyval'])));
+				}
+				$scheme->$field = (string) $value;
+			} elseif ($field === 'url') {
+				if (!preg_match('#^https?://#i', (string) $value)) {
+					throw new RestException(400, 'url: an http(s) address');
+				}
+				$scheme->url = dol_trunc((string) $value, 255, 'right', 'UTF-8', 1);
+			} else {
+				$scheme->$field = $this->_checkValForAPI($field, $value, $scheme);
+			}
+		}
+	}
+
+	/**
+	 * What a client sees of a scheme
+	 *
+	 * @param Dispositif $scheme Scheme
+	 * @return array
+	 */
+	private function schemeData($scheme)
+	{
+		$data = array('id' => (int) $scheme->id, 'ref' => $scheme->ref, 'status' => (int) $scheme->status, 'status_label' => html_entity_decode(strip_tags($scheme->getLibStatut(1)), ENT_QUOTES, 'UTF-8'));
+		foreach (self::$SCHEME_FIELDS as $field) {
+			$data[$field] = in_array($field, self::$DATE_FIELDS, true) ? $this->dayOut($scheme->$field) : $scheme->$field;
+		}
+		foreach (array('fk_soc', 'fk_financeur', 'association_eligible') as $field) {
+			$data[$field] = $scheme->$field !== null && $scheme->$field !== '' ? (int) $scheme->$field : null;
+		}
+		foreach (array('montant_min', 'montant_max', 'taux_max') as $field) {
+			$data[$field] = $scheme->$field !== null && $scheme->$field !== '' ? (float) $scheme->$field : null;
+		}
+		$data['source'] = $scheme->source;
+		$data['source_id'] = $scheme->source_id;
+		$data['motif_ecart'] = $scheme->motif_ecart;
+		$data['reviews'] = array();
+		foreach ($scheme->getReviews() as $review) {
+			$review['date_revue'] = $this->dayOut($review['date_revue']);
+			unset($review['id']);
+			$data['reviews'][] = $review;
+		}
+		$data['subsidies'] = $scheme->getSubsidyIds();
+
+		return $data;
+	}
+
+	// ------------------------------------------------------------------ helpers (common)
 
 	/**
 	 * @param string $object subvention, financement or paiement

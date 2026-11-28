@@ -10,7 +10,7 @@ Copie (fork) du module de [disQutons](https://github.com/disQutons/dolibarr_modu
 - **Versions** : leur numéro, suivi de `-fdr.N` (`1.3.1-fdr.1`), étiquette `v1.3.1-fdr.1` ; un projet épingle l'étiquette dans son `modules.lock`. Le journal est `ChangeLog.md`, nos versions en tête avec une ligne « En clair ».
 - **Tests** : `test/fdr/run.sh <conteneur> [options de docker]` lance `test/fdr/*_test.php` dans un Dolibarr où les modules Subventions et API sont activés (jamais une production) ; tout est écrit dans des transactions annulées.
 - **API REST** : `/api/index.php/subventions/…` (subventions, actions, financements, répartitions, sortes de financeurs), décrite dans `ChangeLog.md` (1.3.1-fdr.3) et dans l'explorateur de l'API de Dolibarr.
-- **Ce que la copie change** : voir `ChangeLog.md` (état « Repérée », date limite de dépôt, porteur par défaut, vue d'ensemble du projet qui ne compte que l'accordé, télémétrie coupée, API REST). Prévu : le lien vers un dispositif de financement, la lecture des demandes par le prévisionnel (module `fdrforecast`).
+- **Ce que la copie change** : voir `ChangeLog.md` (état « Repérée », date limite de dépôt, porteur par défaut, vue d'ensemble du projet qui ne compte que l'accordé, télémétrie coupée, API REST, catalogue des dispositifs et revue par projet). Prévu : la veille automatique (Aides-territoires) et la lecture des demandes par le prévisionnel (module `fdrforecast`).
 - **Télémétrie** : le module d'origine envoie un ping à disqutons.fr à chaque activation ; cette copie ne l'envoie que si `SUBVENTIONS_TELEMETRY` vaut 1.
 
 ## Caractéristiques
