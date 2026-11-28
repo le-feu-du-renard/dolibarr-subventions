@@ -447,3 +447,16 @@ FundingSourceTypeLabel=Tipo di finanziatore (etichetta)
 SubventionId=ID Sovvenzione
 FinancementId=ID Finanziamento
 
+# Fork le-feu-du-renard (1.3.1-fdr.2)
+STATUS_SPOTTED=Individuata
+StatusInPreparation=In preparazione
+InitialStatus=Fase
+InitialStatusHelp=Individuata: una sovvenzione presa in considerazione, la cui domanda non è ancora preparata. In preparazione: la domanda è in redazione (bozza).
+PrepareRequest=Preparare la domanda
+SetAside=Scartare
+BackToSpotted=Torna a individuata
+DepositDeadline=Scadenza di presentazione
+DepositDeadlineHelp=Scadenza per presentare la domanda, fissata dal finanziatore o dal bando
+DefaultCarrier=Richiedente predefinito
+DefaultCarrierHelp=Terzo proposto come richiedente alla creazione di una sovvenzione: di solito l’ente stesso
+SpottedSubsidies=Sovvenzioni individuate

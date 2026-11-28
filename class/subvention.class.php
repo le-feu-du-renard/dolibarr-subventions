@@ -74,6 +74,9 @@ class Subvention extends CommonObject
 	const STATUS_REFUSED = 6; //Refusé
 	const STATUS_ARCHIVED = 7; //Archivé
 	const STATUS_CANCELED = 9; //Annulé
+	// Fork le-feu-du-renard (1.3.1-fdr.2): a subsidy spotted, before its
+	// request is prepared (then draft, or canceled when it is set aside)
+	const STATUS_SPOTTED = 10; //Repérée
 
 	/**
 	 *  'type' field format:
@@ -141,6 +144,7 @@ class Subvention extends CommonObject
 		"date_d_projet" => array("type" => "date", "label" => "BeginProjectDate", "enabled" => "1", 'position' => 70, 'notnull' => 0, "visible" => "1", "validate" => "1", "help" => "DateStartProjectHelp",),
 		"date_f_projet" => array("type" => "date", "label" => "EndProjectDate", "enabled" => "1", 'position' => 70, 'notnull' => 0, "visible" => "1", "validate" => "1", "help" => "DateEndProjectHelp",),
 		"date_attendue" => array("type" => "date", "label" => "EspectingDate", "enabled" => "1", 'position' => 50, 'notnull' => -1, "visible" => "1", "validate" => "1", "help" => "DateExpectedProjectHelp",),
+		"date_limite_depot" => array("type" => "date", "label" => "DepositDeadline", "enabled" => "1", 'position' => 51, 'notnull' => -1, "visible" => "1", "validate" => "1", "help" => "DepositDeadlineHelp",),
 		"date_bilan" => array("type" => "date", "label" => "EvaluationDate", "enabled" => "1", 'position' => 70, 'notnull' => -1, "visible" => "1", "validate" => "1", "help" => "DateReportProjectHelp",),
 		"note_public" => array("type" => "html", "label" => "NotePublic", "enabled" => "1", 'position' => 61, 'notnull' => 0, "visible" => "0", "cssview" => "wordbreak", "validate" => "1",),
 		"note_private" => array("type" => "html", "label" => "NotePrivate", "enabled" => "1", 'position' => 62, 'notnull' => 0, "visible" => "0", "cssview" => "wordbreak", "validate" => "1",),
@@ -151,7 +155,7 @@ class Subvention extends CommonObject
 		"last_main_doc" => array("type" => "varchar(255)", "label" => "LastMainDoc", "enabled" => "1", 'position' => 600, 'notnull' => 0, "visible" => "0",),
 		"import_key" => array("type" => "varchar(14)", "label" => "ImportId", "enabled" => "1", 'position' => 1000, 'notnull' => -1, "visible" => "-2",),
 		"model_pdf" => array("type" => "varchar(255)", "label" => "Model", "enabled" => "1", 'position' => 1010, 'notnull' => -1, "visible" => "0",),
-		"status" => array("type" => "integer", "label" => "Status", "enabled" => "1", 'position' => 2000, 'notnull' => 1, "visible" => "5", "default" => "0", "index" => "1", "help" => "SubventionStatusHelp", "arrayofkeyval" => array("0" => "STATUS_DRAFT", "1" => "STATUS_VALIDATED", "2" => "STATUS_ACCEPTED", "3" => "STATUS_FINANCED", "4" => "STATUS_EVALUATED", "5" => "STATUS_CLOTURED", "6" => "STATUS_REFUSED", "7" => "STATUS_ARCHIVED", "9" => "STATUS_CANCELED"), "validate" => "1",),
+		"status" => array("type" => "integer", "label" => "Status", "enabled" => "1", 'position' => 2000, 'notnull' => 1, "visible" => "5", "default" => "0", "index" => "1", "help" => "SubventionStatusHelp", "arrayofkeyval" => array("10" => "STATUS_SPOTTED", "0" => "STATUS_DRAFT", "1" => "STATUS_VALIDATED", "2" => "STATUS_ACCEPTED", "3" => "STATUS_FINANCED", "4" => "STATUS_EVALUATED", "5" => "STATUS_CLOTURED", "6" => "STATUS_REFUSED", "7" => "STATUS_ARCHIVED", "9" => "STATUS_CANCELED"), "validate" => "1",),
 		"entity" => array('type' => 'integer', 'label' => 'Entity', 'default' => '1', 'enabled' => 1, 'visible' => -2, 'notnull' => 1, 'position' => 15, 'index' => 1),
 	);
 	public $rowid;
@@ -172,6 +176,7 @@ class Subvention extends CommonObject
 	public $date_d_projet;
 	public $date_f_projet;
 	public $date_attendue;
+	public $date_limite_depot;
 	public $date_bilan;
 	public $note_public;
 	public $note_private;
@@ -185,6 +190,11 @@ class Subvention extends CommonObject
 	public $status;
 	public $entity;
 	// END MODULEBUILDER PROPERTIES
+
+	/**
+	 * @var int|null	Status given at creation: STATUS_SPOTTED, or STATUS_DRAFT (default)
+	 */
+	public $initial_status = null;
 
 
 	// If this object has a subtable with lines
@@ -272,8 +282,19 @@ class Subvention extends CommonObject
 	 */
 	public function create(User $user, $notrigger = 0)
 	{
+		// The structure carries its own requests: its third party by default
+		if (empty($this->fk_soc) && getDolGlobalInt('SUBVENTIONS_DEFAULT_SOCID') > 0) {
+			$this->fk_soc = getDolGlobalInt('SUBVENTIONS_DEFAULT_SOCID');
+		}
 
 		$resultcreate = $this->createCommon($user, $notrigger);
+
+		// Created as spotted: the request is not prepared yet
+		if ($resultcreate > 0 && (int) $this->initial_status === self::STATUS_SPOTTED) {
+			if ($this->setStatusCommon($user, self::STATUS_SPOTTED, $notrigger, 'SUBVENTION_SPOT') <= 0) {
+				return -1;
+			}
+		}
 
 
 		// uncomment lines below if you want to validate object after creation
@@ -570,6 +591,11 @@ class Subvention extends CommonObject
 			dol_syslog(get_class($this)."::validate action abandoned: already validated", LOG_WARNING);
 			return 0;
 		}
+		// A spotted subsidy is prepared first (fork le-feu-du-renard)
+		if ($this->status == self::STATUS_SPOTTED) {
+			dol_syslog(get_class($this)."::validate action abandoned: spotted, not prepared", LOG_WARNING);
+			return 0;
+		}
 
 		/* if (! ((!getDolGlobalInt('MAIN_USE_ADVANCED_PERMS') && $user->hasRight('subventions', 'subvention', 'write'))
 		 || (getDolGlobalInt('MAIN_USE_ADVANCED_PERMS') && $user->hasRight('subventions', 'subvention_advance', 'validate')))
@@ -756,6 +782,38 @@ class Subvention extends CommonObject
 		}
 
 		return $this->setStatusCommon($user, self::STATUS_ARCHIVED, $notrigger, 'SUBVENTION_ARCHIVE');
+	}
+
+	/**
+	 * Back to spotted: a draft whose request is no longer prepared
+	 *
+	 * @param	User	$user		User that changes
+	 * @param	int		$notrigger	1=Does not execute triggers
+	 * @return	int					Return integer <0 if KO, 0 if nothing done, >0 if OK
+	 */
+	public function spot($user, $notrigger = 0)
+	{
+		if ($this->status != self::STATUS_DRAFT) {
+			return 0;
+		}
+
+		return $this->setStatusCommon($user, self::STATUS_SPOTTED, $notrigger, 'SUBVENTION_SPOT');
+	}
+
+	/**
+	 * Prepare the request of a spotted subsidy: it becomes a draft
+	 *
+	 * @param	User	$user		User that changes
+	 * @param	int		$notrigger	1=Does not execute triggers
+	 * @return	int					Return integer <0 if KO, 0 if nothing done, >0 if OK
+	 */
+	public function prepare($user, $notrigger = 0)
+	{
+		if ($this->status != self::STATUS_SPOTTED) {
+			return 0;
+		}
+
+		return $this->setStatusCommon($user, self::STATUS_DRAFT, $notrigger, 'SUBVENTION_PREPARE');
 	}
 
 	public function accepted($user, $notrigger = 0)
@@ -1069,6 +1127,7 @@ class Subvention extends CommonObject
 			$this->labelStatus[self::STATUS_REFUSED] = $langs->transnoentitiesnoconv('STATUS_REFUSED');
 			$this->labelStatus[self::STATUS_ARCHIVED] = $langs->transnoentitiesnoconv('STATUS_ARCHIVED');
 			$this->labelStatus[self::STATUS_CANCELED] = $langs->transnoentitiesnoconv('STATUS_CANCELED');
+			$this->labelStatus[self::STATUS_SPOTTED] = $langs->transnoentitiesnoconv('STATUS_SPOTTED');
 			$this->labelStatusShort[self::STATUS_DRAFT] = $langs->transnoentitiesnoconv('STATUS_DRAFT');
 			$this->labelStatusShort[self::STATUS_VALIDATED] = $langs->transnoentitiesnoconv('STATUS_VALIDATED');
 			$this->labelStatusShort[self::STATUS_ACCEPTED] = $langs->transnoentitiesnoconv('STATUS_ACCEPTED');
@@ -1078,6 +1137,7 @@ class Subvention extends CommonObject
 			$this->labelStatusShort[self::STATUS_REFUSED] = $langs->transnoentitiesnoconv('STATUS_REFUSED');
 			$this->labelStatusShort[self::STATUS_ARCHIVED] = $langs->transnoentitiesnoconv('STATUS_ARCHIVED');
 			$this->labelStatusShort[self::STATUS_CANCELED] = $langs->transnoentitiesnoconv('STATUS_CANCELED');
+			$this->labelStatusShort[self::STATUS_SPOTTED] = $langs->transnoentitiesnoconv('STATUS_SPOTTED');
 		}
 
 		$statusType = 'status'.$status;
@@ -1112,6 +1172,9 @@ class Subvention extends CommonObject
 		        break;
 		    case self::STATUS_CANCELED :
 		        $statusType = 'status9';
+		        break;
+		    case self::STATUS_SPOTTED :
+		        $statusType = 'status0';
 		        break;
 		}
 

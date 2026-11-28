@@ -149,7 +149,7 @@ class modSubventions extends DolibarrModules
 		$this->editor_squarred_logo = 'logo_disQutons.png@subventions';					// Must be image filename into the module/img directory followed with @modulename. Example: 'myimage.png@subventions'
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated', 'experimental_deprecated' or a version string like 'x.y.z'
-		$this->version = '1.3.1-fdr.1'; // fork le-feu-du-renard, see README « Cette copie »
+		$this->version = '1.3.1-fdr.2'; // fork le-feu-du-renard, see README « Cette copie »
 		// Url to the file with your last numberversion of this module
 		//$this->url_last_version = 'http://www.example.com/versionmodule.txt';
 
@@ -1100,8 +1100,9 @@ class modSubventions extends DolibarrModules
 			}
 		}
 
-        // Ping de télémétrie : envoi silencieux lors de l'activation
-		if (function_exists('curl_init')) {
+        // Ping de télémétrie : envoi silencieux lors de l'activation.
+		// Fork le-feu-du-renard : coupé sauf si SUBVENTIONS_TELEMETRY vaut 1
+		if (getDolGlobalInt('SUBVENTIONS_TELEMETRY') && function_exists('curl_init')) {
 			$ping_url = 'https://disqutons.fr/dolibarr/custom/statsmodules/ver.php'
 				.'?m='.urlencode($this->rights_class)
 				.'&v='.urlencode($this->version)
@@ -1196,6 +1197,9 @@ class modSubventions extends DolibarrModules
 			}
 		}
 		$this->addColumnIfMissing('c_subventions_financeur', 'use_subledger', array('type' => 'tinyint', 'default' => 1, 'null' => 'NOT NULL'), 'AFTER accountancy_code_receivable');
+
+		// Subventions : date limite de dépôt (fork le-feu-du-renard, 1.3.1-fdr.2)
+		$this->addColumnIfMissing('subventions_subvention', 'date_limite_depot', $date, 'AFTER date_attendue');
 
 		// Financements
 		$this->addColumnIfMissing('subventions_financement', 'accounted', $flag);

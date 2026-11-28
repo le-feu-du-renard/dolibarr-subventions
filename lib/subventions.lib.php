@@ -372,7 +372,8 @@ function majstatut ($object){
         $m_ref = (float) $obj->montant_ref;
         $stat = (float) $obj->status;
         
-        if ($stat == 0 || $stat == 4 || $stat == 5 || $stat == 7 || $stat == 9) {
+        if ($stat == 0 || $stat == 4 || $stat == 5 || $stat == 7 || $stat == 9 || $stat == 10) {
+            // 10: Repérée (fork le-feu-du-renard): nothing deposited yet
             // 0: Brouillon
             // 4: Bilan déposé
             // 5: Clôturée

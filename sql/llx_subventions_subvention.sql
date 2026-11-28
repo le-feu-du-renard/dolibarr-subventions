@@ -33,6 +33,7 @@ CREATE TABLE llx_subventions_subvention(
 	date_d_projet date, 
 	date_f_projet date, 
 	date_attendue date, 
+	date_limite_depot date, 
 	date_bilan date, 
 	note_public text, 
 	note_private text, 

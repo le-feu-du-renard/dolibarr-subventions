@@ -1,4 +1,15 @@
 # CHANGELOG MODULE SUBVENTIONS POUR [DOLIBARR ERP CRM](https://www.dolibarr.org)
+## 1.3.1-fdr.2 (copie Le feu du renard, 2026-11-28)
+
+**En clair** : une subvention peut être **repérée** avant qu'on en prépare la demande (« Préparer la demande », « Écarter »), avec sa **date limite de dépôt** ; le tableau de bord liste les subventions repérées, la date la plus proche d'abord ; le **porteur** des demandes (en général la structure elle-même) se règle une fois et se propose à chaque création.
+
+- ADD état « Repérée » (`Subvention::STATUS_SPOTTED`, 10) : choisi à la création (champ « Étape » du formulaire, propriété `initial_status`), puis `prepare()` (brouillon) ou « Écarter » (annulée) ; `spot()` remet un brouillon en repérée ; un dépôt (`validate()`) est refusé tant que la demande n'est pas préparée ; `majstatut()` ne recalcule pas l'état d'une repérée. Déclencheurs `SUBVENTION_SPOT`, `SUBVENTION_PREPARE`.
+- ADD champ « Date limite de dépôt » (`date_limite_depot`), colonne ajoutée à l'activation (`addMissingColumns()`).
+- ADD réglage « Porteur par défaut » (`SUBVENTIONS_DEFAULT_SOCID`) : prérempli dans le formulaire, pris par `create()` quand aucun porteur n'est donné (utile à une future API).
+- ADD bloc « Subventions repérées » du tableau de bord, trié par date limite (en rouge une fois passée).
+- CHANGE le ping de télémétrie envoyé à disqutons.fr à l'activation (nom du module, versions, empreinte du dossier de données) est coupé, sauf si `SUBVENTIONS_TELEMETRY` vaut 1.
+- Traductions dans les cinq langues ; test `test/fdr/spotted_test.php`.
+
 ## 1.3.1-fdr.1 (copie Le feu du renard, 2026-11-28)
 
 **En clair** : la vue d'ensemble d'un projet ne compte plus une subvention qui n'est pas encore accordée ; les montants d'une subvention se calculent dès l'activation du module, sans avoir à enregistrer ses réglages.

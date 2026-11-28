@@ -131,6 +131,40 @@ print load_fiche_titre($langs->trans("SubsidysArea"), '', $picto);
 print '<div class="fichecenter"><div class="fichethirdleft">';
 
 
+// Spotted subsidies, the nearest deadline first (fork le-feu-du-renard)
+if (isModEnabled('subventions') && $user->hasRight('subventions', 'subvention', 'read')) {
+	$sql = "SELECT s.rowid, s.ref, s.label, s.status, s.date_limite_depot";
+	$sql .= " FROM ".MAIN_DB_PREFIX."subventions_subvention as s";
+	$sql .= " WHERE s.status = ".((int) Subvention::STATUS_SPOTTED);
+	$sql .= " AND s.entity IN (".getEntity('subvention').")";
+	$sql .= " ORDER BY s.date_limite_depot IS NULL, s.date_limite_depot ASC, s.rowid DESC";
+	$resql = $db->query($sql);
+	if ($resql) {
+		$num = $db->num_rows($resql);
+		print '<table class="noborder centpercent">';
+		print '<tr class="liste_titre"><th colspan="2">'.$langs->trans("SpottedSubsidies").($num ? '<span class="badge marginleftonlyshort">'.$num.'</span>' : '').'</th>';
+		print '<th class="right">'.$langs->trans("DepositDeadline").'</th></tr>';
+		if ($num > 0) {
+			while ($obj = $db->fetch_object($resql)) {
+				$substatic->id = $obj->rowid;
+				$substatic->ref = $obj->ref;
+				$substatic->label = $obj->label;
+				$substatic->status = $obj->status;
+				$deadline = $db->jdate($obj->date_limite_depot);
+				print '<tr class="oddeven"><td class="nowrap">'.$substatic->getNomUrl(1).'</td>';
+				print '<td class="tdoverflowmax200" title="'.dol_escape_htmltag($obj->label).'">'.dol_escape_htmltag($obj->label).'</td>';
+				print '<td class="right nowrap'.($deadline && $deadline < dol_now() ? ' error' : '').'">'.dol_print_date($deadline, 'day').'</td></tr>';
+			}
+		} else {
+			print '<tr class="oddeven"><td colspan="3" class="opacitymedium">'.$langs->trans("NoSubsidy").'</td></tr>';
+		}
+		print "</table><br>";
+		$db->free($resql);
+	} else {
+		dol_print_error($db);
+	}
+}
+
 // Draft subsidy
 if (isModEnabled('subventions') && $user->hasRight('subventions', 'subvention', 'read')) {
 		

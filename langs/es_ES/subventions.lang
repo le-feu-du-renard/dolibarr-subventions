@@ -447,3 +447,16 @@ FundingSourceTypeLabel=Tipo de financiador (etiqueta)
 SubventionId=ID Subvención
 FinancementId=ID Financiamiento
 
+# Fork le-feu-du-renard (1.3.1-fdr.2)
+STATUS_SPOTTED=Detectada
+StatusInPreparation=En preparación
+InitialStatus=Etapa
+InitialStatusHelp=Detectada: una subvención considerada, cuya solicitud aún no se prepara. En preparación: la solicitud se está redactando (borrador).
+PrepareRequest=Preparar la solicitud
+SetAside=Descartar
+BackToSpotted=Volver a detectada
+DepositDeadline=Fecha límite de presentación
+DepositDeadlineHelp=Fecha límite para presentar la solicitud, fijada por el financiador o la convocatoria
+DefaultCarrier=Solicitante por defecto
+DefaultCarrierHelp=Tercero propuesto como solicitante al crear una subvención: normalmente la propia entidad
+SpottedSubsidies=Subvenciones detectadas

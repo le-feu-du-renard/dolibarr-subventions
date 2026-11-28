@@ -435,6 +435,16 @@ FundingSourceTypeLabel=Funding source type (label)
 SubventionId=Grant ID
 FinancementId=Funding ID
 
-
-
-
+# Fork le-feu-du-renard (1.3.1-fdr.2)
+STATUS_SPOTTED=Spotted
+StatusInPreparation=In preparation
+InitialStatus=Stage
+InitialStatusHelp=Spotted: a subsidy considered, whose request is not prepared yet. In preparation: the request is being written (draft).
+PrepareRequest=Prepare the request
+SetAside=Set aside
+BackToSpotted=Back to spotted
+DepositDeadline=Deposit deadline
+DepositDeadlineHelp=Deadline to deposit the request, set by the funder or the call for projects
+DefaultCarrier=Default applicant
+DefaultCarrierHelp=Third party offered as applicant when a subsidy is created: usually the structure itself
+SpottedSubsidies=Spotted subsidies

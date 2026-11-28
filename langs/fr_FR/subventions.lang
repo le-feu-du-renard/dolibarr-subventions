@@ -445,6 +445,16 @@ FundingSourceTypeLabel=Type de financeur (libellé)
 SubventionId=ID Subvention
 FinancementId=ID Financement
 
-
-
-
+# Fork le-feu-du-renard (1.3.1-fdr.2)
+STATUS_SPOTTED=Repérée
+StatusInPreparation=En préparation
+InitialStatus=Étape
+InitialStatusHelp=Repérée : une subvention envisagée, dont la demande n’est pas encore préparée. En préparation : la demande s’écrit (brouillon).
+PrepareRequest=Préparer la demande
+SetAside=Écarter
+BackToSpotted=Remettre en repérée
+DepositDeadline=Date limite de dépôt
+DepositDeadlineHelp=Date limite de dépôt de la demande, fixée par le financeur ou l’appel à projets
+DefaultCarrier=Porteur par défaut
+DefaultCarrierHelp=Tiers porteur proposé à la création d’une subvention : en général la structure elle-même
+SpottedSubsidies=Subventions repérées

@@ -447,3 +447,16 @@ FundingSourceTypeLabel=Art des Förderers (Bezeichnung)
 SubventionId=Förderungs-ID
 FinancementId=Finanzierungs-ID
 
+# Fork le-feu-du-renard (1.3.1-fdr.2)
+STATUS_SPOTTED=Vorgemerkt
+StatusInPreparation=In Vorbereitung
+InitialStatus=Phase
+InitialStatusHelp=Vorgemerkt: eine in Betracht gezogene Förderung, deren Antrag noch nicht vorbereitet ist. In Vorbereitung: der Antrag wird geschrieben (Entwurf).
+PrepareRequest=Antrag vorbereiten
+SetAside=Zurückstellen
+BackToSpotted=Zurück zu vorgemerkt
+DepositDeadline=Einreichungsfrist
+DepositDeadlineHelp=Frist für die Einreichung des Antrags, vom Fördergeber oder der Ausschreibung festgelegt
+DefaultCarrier=Standard-Antragsteller
+DefaultCarrierHelp=Beim Anlegen einer Förderung vorgeschlagener Antragsteller: meist die Organisation selbst
+SpottedSubsidies=Vorgemerkte Förderungen

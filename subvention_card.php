@@ -213,6 +213,11 @@ if (empty($reshook)) {
 
 	$triggermodname = 'SUBVENTION_MODIFY'; // Name of trigger action code to execute when we modify record
 
+	// Status at creation: spotted, or draft (fork le-feu-du-renard)
+	if ($action == 'add' && GETPOSTINT('initial_status') == $object::STATUS_SPOTTED) {
+		$object->initial_status = $object::STATUS_SPOTTED;
+	}
+
 	// Actions cancel, add, update, update_extras, confirm_validate, confirm_delete, confirm_deleteline, confirm_clone, confirm_close, confirm_setdraft, confirm_reopen
 	include DOL_DOCUMENT_ROOT.'/core/actions_addupdatedelete.inc.php';
 
@@ -358,6 +363,24 @@ if (empty($reshook)) {
 		}
 	}
 
+	// Actions: préparer une subvention repérée, la remettre en repérée (fork le-feu-du-renard)
+	if ($action == 'confirm_prepare' && $confirm == 'yes' && $permissiontoadd) {
+		$result = $object->prepare($user);
+		if ($result >= 0) {
+			header('Location: '.$_SERVER["PHP_SELF"].'?id='.$object->id);
+			exit;
+		}
+		setEventMessages($object->error, $object->errors, 'errors');
+	}
+	if ($action == 'confirm_spot' && $confirm == 'yes' && $permissiontoadd) {
+		$result = $object->spot($user);
+		if ($result >= 0) {
+			header('Location: '.$_SERVER["PHP_SELF"].'?id='.$object->id);
+			exit;
+		}
+		setEventMessages($object->error, $object->errors, 'errors');
+	}
+
 	// Action: Archiver la subvention
 	if ($action == 'confirm_archive' && $confirm == 'yes' && $permissiontoadd) {
 		$result = $object->archive($user);
@@ -438,8 +461,21 @@ if ($action == 'create') {
 
 	print '<table class="border centpercent tableforfieldcreate">'."\n";
 
+	// The default carrier of the requests, unless one is given (fork le-feu-du-renard)
+	if (!GETPOSTISSET('fk_soc') && getDolGlobalInt('SUBVENTIONS_DEFAULT_SOCID') > 0) {
+		$_GET['fk_soc'] = getDolGlobalInt('SUBVENTIONS_DEFAULT_SOCID');
+	}
+
 	// Common attributes
 	include DOL_DOCUMENT_ROOT.'/core/tpl/commonfields_add.tpl.php';
+
+	// Status at creation (fork le-feu-du-renard)
+	$initialstatus = GETPOSTISSET('initial_status') ? GETPOSTINT('initial_status') : $object::STATUS_DRAFT;
+	print '<tr class="field_initial_status"><td class="titlefieldcreate">'.$form->textwithpicto($langs->trans('InitialStatus'), $langs->trans('InitialStatusHelp')).'</td><td class="valuefieldcreate">';
+	foreach (array($object::STATUS_SPOTTED => 'STATUS_SPOTTED', $object::STATUS_DRAFT => 'StatusInPreparation') as $code => $label) {
+		print '<label class="marginrightonly"><input type="radio" name="initial_status" value="'.$code.'"'.($initialstatus == $code ? ' checked' : '').'> '.$langs->trans($label).'</label> ';
+	}
+	print '</td></tr>';
 
 	// Other attributes
 	include DOL_DOCUMENT_ROOT.'/core/tpl/extrafields_add.tpl.php';
@@ -707,6 +743,15 @@ if ($object->id > 0 && (empty($action) || ($action != 'edit' && $action != 'crea
 
 			// TODO Debug button
 			//print dolGetButtonAction('', $langs->trans('Recalcul'), 'default', $_SERVER["PHP_SELF"].'?id='.$object->id.'&action=recalcul&token='.newToken(), '', $permissiontoadd);
+
+			// Spotted: prepare the request, or set it aside (fork le-feu-du-renard)
+			if ($object->status == $object::STATUS_SPOTTED) {
+				print dolGetButtonAction('', $langs->trans('PrepareRequest'), 'default', $_SERVER['PHP_SELF'].'?id='.$object->id.'&action=confirm_prepare&confirm=yes&token='.newToken(), '', $permissiontoadd);
+				print dolGetButtonAction('', $langs->trans('SetAside'), 'default', $_SERVER["PHP_SELF"].'?id='.$object->id.'&action=cancel_sub&token='.newToken(), '', $permissiontoadd);
+			}
+			if ($object->status == $object::STATUS_DRAFT) {
+				print dolGetButtonAction('', $langs->trans('BackToSpotted'), 'default', $_SERVER['PHP_SELF'].'?id='.$object->id.'&action=confirm_spot&confirm=yes&token='.newToken(), '', $permissiontoadd);
+			}
 
 			// Validate
 			if ($object->status == $object::STATUS_DRAFT) {

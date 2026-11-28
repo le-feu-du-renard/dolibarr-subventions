@@ -117,6 +117,21 @@ if (!$user->admin) {
 }
 
 
+// Default applicant of the requests: usually the structure itself (fork le-feu-du-renard)
+$item = $formSetup->newItem('SUBVENTIONS_DEFAULT_SOCID');
+$item->nameText = $langs->trans('DefaultCarrier');
+$item->helpText = $langs->trans('DefaultCarrierHelp');
+$defaultsocid = getDolGlobalInt('SUBVENTIONS_DEFAULT_SOCID');
+$formcompany = new Form($db);
+$item->fieldInputOverride = $formcompany->select_company($defaultsocid > 0 ? $defaultsocid : '', 'SUBVENTIONS_DEFAULT_SOCID', '', 1, 0, 0, array(), 0, 'minwidth300');
+if ($defaultsocid > 0) {
+	require_once DOL_DOCUMENT_ROOT.'/societe/class/societe.class.php';
+	$defaultsoc = new Societe($db);
+	if ($defaultsoc->fetch($defaultsocid) > 0) {
+		$item->fieldOutputOverride = $defaultsoc->getNomUrl(1);
+	}
+}
+
 // PROJECT
 $formSetup->newItem('ProjectModule')->setAsTitle();
 
