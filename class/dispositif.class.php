@@ -79,7 +79,7 @@ class Dispositif extends CommonObject
 		'montant_max' => array('type' => 'price', 'label' => 'SchemeAmountMax', 'enabled' => 1, 'position' => 51, 'notnull' => -1, 'visible' => 1),
 		'taux_max' => array('type' => 'real', 'label' => 'SchemeRateMax', 'enabled' => 1, 'position' => 52, 'notnull' => -1, 'visible' => -1, 'help' => 'SchemeRateMaxHelp'),
 		'cofinancement' => array('type' => 'text', 'label' => 'SchemeCofunding', 'enabled' => 1, 'position' => 53, 'notnull' => -1, 'visible' => -1),
-		'association_eligible' => array('type' => 'integer', 'label' => 'SchemeAssociationEligible', 'enabled' => 1, 'position' => 60, 'notnull' => -1, 'visible' => -1, 'arrayofkeyval' => array('1' => 'Yes', '0' => 'No', '2' => 'SchemeUncertain')),
+		'association_eligible' => array('type' => 'integer', 'label' => 'SchemeAssociationEligible', 'enabled' => 1, 'position' => 60, 'notnull' => 0, 'comment' => 'notnull 0, not -1: -1 turns the answer 0 (no) into NULL', 'visible' => -1, 'arrayofkeyval' => array('1' => 'Yes', '0' => 'No', '2' => 'SchemeUncertain')),
 		'porteurs_eligibles' => array('type' => 'text', 'label' => 'SchemeEligibleApplicants', 'enabled' => 1, 'position' => 61, 'notnull' => -1, 'visible' => -1),
 		'depenses_eligibles' => array('type' => 'text', 'label' => 'SchemeEligibleExpenses', 'enabled' => 1, 'position' => 62, 'notnull' => -1, 'visible' => -1),
 		'criteres' => array('type' => 'text', 'label' => 'SchemeCriteria', 'enabled' => 1, 'position' => 63, 'notnull' => -1, 'visible' => -1),

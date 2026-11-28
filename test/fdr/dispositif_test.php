@@ -88,6 +88,11 @@ try {
 	check('saisi : à étudier', 1, $m['status']);
 	check('saisi : référence', 1, preg_match('/^DSP\d{5}$/', $m['ref']));
 	check('saisi : date limite', '2027-03-31', $m['date_limite']);
+	$closedToAssociations = $api->postScheme(array('label' => 'Aide fermée aux associations', 'association_eligible' => 0));
+	check('ouvert aux associations : non (0) gardé', 0, $api->getScheme($closedToAssociations)['association_eligible']);
+	$asso = array('source' => 'test-asso', 'source_id' => 'NON-ASSO', 'label' => 'Aide importée fermée aux associations', 'association_eligible' => 0);
+	check('ouvert aux associations : non, importé', 'created', $api->importScheme($asso)['action']);
+	check('ouvert aux associations : non, relu sans changement', 'unchanged', $api->importScheme($asso)['action']);
 	check('nature inconnue : 400', 400, code(function () use ($api) {
 		$api->postScheme(array('label' => 'x', 'nature' => 'loterie'));
 	}));

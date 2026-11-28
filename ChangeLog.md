@@ -1,4 +1,10 @@
 # CHANGELOG MODULE SUBVENTIONS POUR [DOLIBARR ERP CRM](https://www.dolibarr.org)
+## 1.3.1-fdr.5 (copie Le feu du renard, 2026-11-28)
+
+**En clair** : la réponse « non » à « Ouvert aux associations » d'un dispositif est gardée (elle était effacée à l'enregistrement).
+
+- FIX `association_eligible` : `notnull` passe de -1 à 0 (avec -1, Dolibarr enregistre 0 comme NULL) ; une veille relue ne croit plus le champ vide. Test ajouté dans `dispositif_test.php`.
+
 ## 1.3.1-fdr.4 (copie Le feu du renard, 2026-11-28)
 
 **En clair** : un **catalogue des dispositifs de financement** (appels à projets, aides, programmes de fondations, prêts, plateformes) : chacun a son état de veille (nouveau, à étudier, retenu, écarté, clos), sa **revue par projet** (pertinence, raisons, montant possible, décision) et, d'un clic, la **demande** qu'on en tire pour un projet. Un onglet **Financements** sur la fiche d'un projet montre les dispositifs qui peuvent le financer et ses demandes ; le tableau de bord liste les dispositifs à étudier et les dates limites des 60 prochains jours.
