@@ -73,7 +73,8 @@ try {
 	$fin = new Financement($db);
 	$fin->fk_sub = $sub->id;
 	$fin->fk_soc = $soc->id;
-	$fin->fk_financeur = 1;
+	$resql = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."c_subventions_financeur WHERE ref = 'SF_AUTRE'");
+	$fin->fk_financeur = ($resql && ($o = $db->fetch_object($resql))) ? (int) $o->rowid : 0;
 	$fin->montant_dem = 3000;
 	must($fin->create($user), $fin, 'financement');
 	$read = reread($db, $sub->id);
@@ -87,13 +88,18 @@ try {
 	check('remettre en repérée : fait', 1, $read->spot($user) > 0 ? 1 : 0);
 	check('remise en repérée', Subvention::STATUS_SPOTTED, reread($db, $sub->id)->status);
 	$read = reread($db, $sub->id);
-	check('déposer une repérée : refusé', 0, $read->validate($user) > 0 ? 1 : 0);
-	$read->prepare($user);
+	check('déposer une repérée : refusé', 0, $read->validate($user));
+	check('après le refus : toujours repérée', Subvention::STATUS_SPOTTED, reread($db, $sub->id)->status);
+	$read = reread($db, $sub->id);
+	check('préparer avant le dépôt : fait', 1, $read->prepare($user) > 0 ? 1 : 0);
 	$read = reread($db, $sub->id);
 	check('déposer une préparée : fait', 1, $read->validate($user) > 0 ? 1 : 0);
 	check('déposée', Subvention::STATUS_VALIDATED, reread($db, $sub->id)->status);
 	$read = reread($db, $sub->id);
 	check('préparer une déposée : rien', 0, $read->prepare($user));
+	$read = reread($db, $sub->id);
+	check('remettre en repérée une déposée : rien', 0, $read->spot($user));
+	check('déposée : statut inchangé', Subvention::STATUS_VALIDATED, reread($db, $sub->id)->status);
 
 	// 4. Set a spotted one aside
 	$sub2 = new Subvention($db);
@@ -103,6 +109,11 @@ try {
 	$read = reread($db, $sub2->id);
 	check('écarter : fait', 1, $read->cancel($user) > 0 ? 1 : 0);
 	check('écartée : annulée', Subvention::STATUS_CANCELED, reread($db, $sub2->id)->status);
+	$read = reread($db, $sub2->id);
+	check('préparer une écartée : rien', 0, $read->prepare($user));
+	$read = reread($db, $sub2->id);
+	check('écartée : rouverte en brouillon (bouton « Rouvrir »)', 1, $read->setDraft($user) > 0 ? 1 : 0);
+	check('rouverte : brouillon', Subvention::STATUS_DRAFT, reread($db, $sub2->id)->status);
 
 	// 5. Without initial status: a draft, as before the fork; an explicit applicant is kept
 	$other = new Societe($db);

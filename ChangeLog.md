@@ -1,4 +1,18 @@
 # CHANGELOG MODULE SUBVENTIONS POUR [DOLIBARR ERP CRM](https://www.dolibarr.org)
+## 1.3.1-fdr.3 (copie Le feu du renard, 2026-11-28)
+
+**En clair** : une API REST permet à un autre outil (un site, l'assistant, une veille) de lire et de saisir les subventions : repérer un appel, préparer et déposer une demande, ajouter ses financements, enregistrer l'accord ou le refus, la répartir sur les projets. Les versements restent saisis à l'écran (ils touchent la banque).
+
+- ADD API REST `/api/index.php/subventions/…` (`class/api_subventions.class.php`) ; chaque écriture passe par les classes du module, les totaux et l'état se recalculent comme à l'écran :
+  - `GET subsidies` (filtres `status`, `project`, `sqlfilters`, tri, pages), `GET subsidies/{id}` (avec financements, répartitions et versements, selon les droits), `POST subsidies` (`initial_status` 10 pour une repérée ; porteur par défaut), `PUT subsidies/{id}` (pas l'état ; refusé une fois clôturée ou archivée), `DELETE subsidies/{id}` (refusé après un versement) ;
+  - `POST subsidies/{id}/prepare`, `/spot`, `/deposit`, `/setaside` ;
+  - `POST fundings` (sorte de financeur par son code, `SF_REG`…), `GET fundings/{id}`, `POST fundings/{id}/deposit`, `/grant` (date et montant accordé), `/refuse` (date) ;
+  - `POST subsidies/{id}/allocations`, `DELETE subsidies/{id}/allocations/{share}` ;
+  - `GET funders` (sortes de financeurs).
+  Droits : ceux des écrans (`subventions/subvention`, `financement`, `paiement` : lire, écrire, supprimer). Dates en `AAAA-MM-JJ`. Erreurs : 400 valeur refusée, 403 droit manquant, 404 introuvable, 409 action impossible dans cet état.
+- Tests : `test/fdr/api_test.php` (dans le processus, transaction annulée), `test/fdr/static_test.php` (traductions, télémétrie, colonne), `test/fdr/run.sh` pour tout lancer ; tests de fdr.1 et fdr.2 complétés (tous les états de la vue d'ensemble, transitions interdites, statut inchangé après un refus, sorte de financeur lue par son code).
+- Décisions : une subvention écartée se rouvre en brouillon (bouton « Rouvrir » du module d'origine) ; une date limite passée reste permise (elle s'affiche en rouge) ; sans porteur par défaut, le porteur est obligatoire (formulaire et API) ; préparer, remettre en repérée et écarter demandent le droit de modifier une subvention.
+
 ## 1.3.1-fdr.2 (copie Le feu du renard, 2026-11-28)
 
 **En clair** : une subvention peut être **repérée** avant qu'on en prépare la demande (« Préparer la demande », « Écarter »), avec sa **date limite de dépôt** ; le tableau de bord liste les subventions repérées, la date la plus proche d'abord ; le **porteur** des demandes (en général la structure elle-même) se règle une fois et se propose à chaque création.

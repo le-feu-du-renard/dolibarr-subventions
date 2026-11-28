@@ -33,7 +33,7 @@ $failures = 0;
 function check($label, $expected, $actual)
 {
 	global $failures;
-	$ok = (float) $expected === (float) $actual;
+	$ok = is_numeric($expected) && is_numeric($actual) && (float) $expected === (float) $actual;
 	echo ($ok ? 'ok   ' : 'ÉCHEC ').$label.' : attendu '.$expected.', obtenu '.var_export($actual, true)."\n";
 	if (!$ok) {
 		$failures++;
@@ -53,6 +53,12 @@ foreach (array('SUBVENTIONS_PROJECT_MONTANT_HT', 'SUBVENTIONS_PROJECT_MONTANT_TT
 	unset($conf->global->$name);
 }
 try {
+	// The kind of funder "Autre", by its code (the ids depend on the base)
+	$resql = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."c_subventions_financeur WHERE ref = 'SF_AUTRE'");
+	$kind = ($resql && ($o = $db->fetch_object($resql))) ? (int) $o->rowid : 0;
+	if (!$kind) {
+		throw new RuntimeException('sorte de financeur SF_AUTRE absente du dictionnaire');
+	}
 	$soc = new Societe($db);
 	$soc->name = 'Porteur du test overview_test';
 	$soc->client = 0;
@@ -95,7 +101,7 @@ try {
 	$fin = new Financement($db);
 	$fin->fk_sub = $sub->id;
 	$fin->fk_soc = $soc->id;
-	$fin->fk_financeur = 1;
+	$fin->fk_financeur = $kind;
 	$fin->montant_dem = 1000;
 	must($fin->create($user), $fin, 'financement');
 	// Totals of the subsidy recomputed even when the settings of the module
@@ -104,7 +110,9 @@ try {
 	check('réglages jamais enregistrés : montant demandé de la subvention', 1000, $sub->montant_dem);
 	must($sub->validate($user), $sub, 'dépôt de la subvention');
 	must($fin->validate($user), $fin, 'dépôt du financement');
-	check('déposée : compté dans le projet', 0, $read()->total_ht);
+	check('déposée : compté dans le projet (HT)', 0, $read()->total_ht);
+	check('déposée : compté dans le projet (TTC)', 0, $read()->total_ttc);
+	check('déposée : montant réparti gardé', 1000, $read()->amount);
 
 	must($fin->accept($user, dol_now(), 1000), $fin, 'accord du financement');
 	$sub->fetch($sub->id);
@@ -113,6 +121,13 @@ try {
 	check('accordée : compté dans le projet (HT)', 1000, $s->total_ht);
 	check('accordée : compté dans le projet (TTC)', 1000, $s->total_ttc);
 
+	// Every other status, set directly: financed, report sent and closed
+	// count; archived and canceled count nothing
+	foreach (array(Subvention::STATUS_FINANCED => 1000, Subvention::STATUS_EVALUATED => 1000, Subvention::STATUS_CLOTURED => 1000, Subvention::STATUS_ARCHIVED => 0, Subvention::STATUS_CANCELED => 0) as $status => $counted) {
+		must($sub->setStatusCommon($user, $status, 1), $sub, 'statut '.$status);
+		check('statut '.$status.' : compté dans le projet', $counted, $read()->total_ht);
+	}
+
 	$sub2 = new Subvention($db);
 	$sub2->label = 'Demande refusée du test overview_test';
 	$sub2->fk_soc = $soc->id;
@@ -120,7 +135,7 @@ try {
 	$fin2 = new Financement($db);
 	$fin2->fk_sub = $sub2->id;
 	$fin2->fk_soc = $soc->id;
-	$fin2->fk_financeur = 1;
+	$fin2->fk_financeur = $kind;
 	$fin2->montant_dem = 500;
 	must($fin2->create($user), $fin2, 'second financement');
 	must($sub2->validate($user), $sub2, 'dépôt de la seconde subvention');
@@ -136,6 +151,7 @@ try {
 	$r = new SubventionProject($db);
 	$r->fetch($share2->id);
 	check('refusée : compté dans le projet', 0, $r->total_ht);
+	check('refusée : montant réparti gardé', 500, $r->amount);
 } catch (Throwable $e) {
 	echo 'ÉCHEC '.$e->getMessage()."\n";
 	$failures++;
