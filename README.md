@@ -2,6 +2,15 @@
 
 <img width="250" height="250" alt="Logo Dolibarr module subvention" src="https://github.com/user-attachments/assets/833292e2-8cc1-4730-86e0-45175a5fffb8" />
 
+## Cette copie (Le feu du renard)
+
+Copie (fork) du module de [disQutons](https://github.com/disQutons/dolibarr_module_subventions), tenue par Le feu du renard pour Les Ateliers d'Armorique et d'autres structures, sous la même licence GPLv3. Elle garde l'**identité du module** (nom `subventions`, numéro 173321, tables `llx_subventions_*`, droits) : une base passe de l'une à l'autre, et on reprend leurs correctifs par une fusion.
+
+- **Dépôt d'origine** : remote `amont` (`git fetch amont && git merge amont/main`). Nos changements restent petits et, autant que possible, dans des fichiers à part, pour que la fusion reste simple.
+- **Versions** : leur numéro, suivi de `-fdr.N` (`1.3.1-fdr.1`), étiquette `v1.3.1-fdr.1` ; un projet épingle l'étiquette dans son `modules.lock`. Le journal est `ChangeLog.md`, nos versions en tête avec une ligne « En clair ».
+- **Tests** : `test/fdr/*_test.php`, à lancer dans un Dolibarr où le module est activé (`docker exec -i <conteneur> php < test/fdr/overview_test.php`) ; tout est écrit dans une transaction annulée.
+- **Ce que la copie change** : voir `ChangeLog.md`. Prévu : une API REST, une étape « repérée » avant le dépôt, le lien vers un dispositif de financement, la lecture des demandes par le prévisionnel (module `fdrforecast`).
+
 ## Caractéristiques
 Module permettant de suivre les demandes de subventions :
 - Suivi des subventions, demandes de financements, financeurs et paiements

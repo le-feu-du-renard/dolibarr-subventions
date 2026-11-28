@@ -1,4 +1,12 @@
 # CHANGELOG MODULE SUBVENTIONS POUR [DOLIBARR ERP CRM](https://www.dolibarr.org)
+## 1.3.1-fdr.1 (copie Le feu du renard, 2026-11-28)
+
+**En clair** : la vue d'ensemble d'un projet ne compte plus une subvention qui n'est pas encore accordée ; les montants d'une subvention se calculent dès l'activation du module, sans avoir à enregistrer ses réglages.
+
+- Base : la branche `main` de disQutons au commit 0a85cd0 (après la 1.3.1 : correctif des totaux quand les réglages n'ont jamais été enregistrés, paiements liés à leur subvention et à leur financement (#63), libellés des comptes bancaires, traductions).
+- FIX vue d'ensemble du projet : la part d'une subvention sur un projet (`SubventionProject`, lue par `projet/element.php`) ne compte dans les recettes du projet qu'une fois la subvention accordée, financée, au bilan déposé ou clôturée ; brouillon, déposée, refusée, archivée ou annulée, elle compte 0 (le montant réparti reste affiché sur la subvention).
+- Test de non-régression `test/fdr/overview_test.php` (dans une transaction annulée).
+
 ## 1.3.1
 - FIX #33 Modèles de numérotation standards activés par défaut et codes raccourcis (SUB, FIN et PAI), masques de numérotation préremplis dès l'activation du module
 - FIX #34 Noms explicites des fichiers d'import et d'export, et exemples de valeurs restaurés pour les financements et les paiements

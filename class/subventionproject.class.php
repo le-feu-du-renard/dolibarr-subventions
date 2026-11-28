@@ -234,6 +234,18 @@ class SubventionProject extends CommonObject
 	}
 
 	/**
+	 * Statuses of a subsidy whose shares count as income of their project:
+	 * granted, financed, report sent, closed (Subvention::STATUS_*). Draft,
+	 * deposited, refused, archived and canceled ones count nothing.
+	 *
+	 * @return int[]
+	 */
+	public static function grantedStatuses()
+	{
+		return array(2, 3, 4, 5);
+	}
+
+	/**
 	 * Load object in memory from the database
 	 *
 	 * @param  int    $id  Id object
@@ -260,8 +272,12 @@ class SubventionProject extends CommonObject
 				$this->annee = !empty($obj->annee) ? (int) $obj->annee : null;
 				$this->nb_mois = !empty($obj->nb_mois) ? (int) $obj->nb_mois : null;
 				$this->amount = $obj->amount;
-				$this->total_ht = $obj->amount;
-				$this->total_ttc = $obj->amount;
+				// The overview of the project (projet/element.php) adds total_ht
+				// and total_ttc to the income: a share counts only once the
+				// subsidy is granted (fork le-feu-du-renard, 1.3.1-fdr.1)
+				$granted = in_array((int) $obj->subvention_status, self::grantedStatuses(), true);
+				$this->total_ht = $granted ? $obj->amount : 0;
+				$this->total_ttc = $granted ? $obj->amount : 0;
 				$this->note = $obj->note;
 				$this->datec = $this->db->jdate($obj->datec);
 				$this->tms = $this->db->jdate($obj->tms);
