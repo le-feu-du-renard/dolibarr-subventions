@@ -109,7 +109,7 @@ if ($cansubsidies) {
 	$sql .= ' OR EXISTS (SELECT 1 FROM '.MAIN_DB_PREFIX.'subventions_subvention_projet as sp WHERE sp.fk_subvention = s.rowid AND sp.fk_project = '.((int) $project->id).'))';
 	$sql .= ' ORDER BY s.rowid DESC';
 	$resql = $db->query($sql);
-	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Ref').'</th><th>'.$langs->trans('Label').'</th><th class="right">'.$langs->trans('DepositDeadline').'</th>';
+	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Ref').'</th><th>'.$langs->trans('Label').'</th><th class="right">'.$langs->trans('DepositDeadline').'</th><th class="right">'.$langs->trans('DepositDate').'</th><th>'.$langs->trans('FunderFileRef').'</th>';
 	print '<th class="right">'.$langs->trans('AmountRequested').'</th><th class="right">'.$langs->trans('AmountAccepted').'</th><th class="right">'.$langs->trans('Status').'</th></tr>';
 	$num = 0;
 	while ($resql && ($obj = $db->fetch_object($resql))) {
@@ -117,13 +117,14 @@ if ($cansubsidies) {
 		$sub->fetch((int) $obj->rowid);
 		print '<tr class="oddeven"><td>'.$sub->getNomUrl(1).'</td><td class="tdoverflowmax300">'.dol_escape_htmltag($sub->label).'</td>';
 		print '<td class="right">'.dol_print_date($sub->date_limite_depot, 'day').'</td>';
+		print '<td class="right">'.dol_print_date($sub->date_depot, 'day').'</td><td class="tdoverflowmax150">'.dol_escape_htmltag((string) $sub->ref_financeur).'</td>';
 		print '<td class="right">'.price((float) $sub->montant_dem, 0, $langs, 1, -1, 0, $conf->currency).'</td>';
 		print '<td class="right">'.price((float) $sub->montant_acc, 0, $langs, 1, -1, 0, $conf->currency).'</td>';
 		print '<td class="right">'.$sub->getLibStatut(5).'</td></tr>';
 		$num++;
 	}
 	if (!$num) {
-		print '<tr class="oddeven"><td colspan="6" class="opacitymedium">'.$langs->trans('NoSubsidy').'</td></tr>';
+		print '<tr class="oddeven"><td colspan="8" class="opacitymedium">'.$langs->trans('NoSubsidy').'</td></tr>';
 	}
 	print '</table>';
 }

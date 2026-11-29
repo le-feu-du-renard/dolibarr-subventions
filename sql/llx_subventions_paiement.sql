@@ -33,6 +33,7 @@ CREATE TABLE llx_subventions_paiement(
 	fk_sub integer, 
 	fk_fin integer, 
 	fk_bank integer,
+	bank_external tinyint DEFAULT 0,
 	fk_account integer,
 	fk_paiement integer,
 	num_paiement varchar(50),

@@ -1,4 +1,14 @@
 # CHANGELOG MODULE SUBVENTIONS POUR [DOLIBARR ERP CRM](https://www.dolibarr.org)
+## 1.3.1-fdr.6 (copie Le feu du renard, 2026-11-29)
+
+**En clair** : chaque demande garde la trace de son dépôt : la **date de dépôt** (remplie toute seule au passage « Déposée », ou donnée pour une demande déposée plus tôt), le **numéro du dossier** chez le financeur, le **moyen de dépôt** (plateforme, e-mail, courrier) et la **date de réponse attendue**. L'accueil liste les demandes **déposées, en attente de réponse**, la réponse la plus proche d'abord ; l'onglet Financements d'un projet montre la date de dépôt et le numéro de chaque demande. Une subvention déjà arrivée en banque se rattache à son écriture bancaire, sans rien écrire en banque ; supprimer ce versement garde l'écriture.
+
+- ADD `llx_subventions_subvention` : `date_depot`, `ref_financeur`, `canal_depot`, `date_reponse_attendue` (ajoutées par `addMissingColumns()` à la réactivation). `validate()` (dépôt) remplit `date_depot` s'il est vide.
+- ADD API : les quatre champs en lecture et en écriture ; `POST subsidies/{id}/deposit` prend une `date` facultative ; `POST fundings/{id}/received` (`bank_line`, `amount` facultatif) enregistre le versement d'un financement accordé à partir d'une écriture bancaire existante (crédit, pas encore reliée à un versement), droit `paiement/write`.
+- ADD `llx_subventions_paiement.bank_external` : 1 quand l'écriture bancaire existait avant le versement ; `update()` ne la réécrit pas et `delete()` ne la supprime pas (ni son paiement divers).
+- ADD accueil : bloc « Déposées, en attente de réponse » ; onglet Financements du projet : colonnes date de dépôt et numéro du dossier.
+- Test `test/fdr/depot_test.php` (25 vérifications), ajouté à `run.sh`.
+
 ## 1.3.1-fdr.5 (copie Le feu du renard, 2026-11-28)
 
 **En clair** : la réponse « non » à « Ouvert aux associations » d'un dispositif est gardée (elle était effacée à l'enregistrement).

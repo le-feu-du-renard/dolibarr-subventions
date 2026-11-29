@@ -149,7 +149,7 @@ class modSubventions extends DolibarrModules
 		$this->editor_squarred_logo = 'logo_disQutons.png@subventions';					// Must be image filename into the module/img directory followed with @modulename. Example: 'myimage.png@subventions'
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated', 'experimental_deprecated' or a version string like 'x.y.z'
-		$this->version = '1.3.1-fdr.5'; // fork le-feu-du-renard, see README « Cette copie »
+		$this->version = '1.3.1-fdr.6'; // fork le-feu-du-renard, see README « Cette copie »
 		// Url to the file with your last numberversion of this module
 		//$this->url_last_version = 'http://www.example.com/versionmodule.txt';
 
@@ -1247,6 +1247,11 @@ class modSubventions extends DolibarrModules
 		$this->addColumnIfMissing('subventions_subvention', 'fk_dispositif', $integer, 'AFTER fk_project');
 		// Subventions : date limite de dépôt (fork le-feu-du-renard, 1.3.1-fdr.2)
 		$this->addColumnIfMissing('subventions_subvention', 'date_limite_depot', $date, 'AFTER date_attendue');
+		// Subventions : suivi du dépôt (fork le-feu-du-renard, 1.3.1-fdr.6)
+		$this->addColumnIfMissing('subventions_subvention', 'date_depot', $date, 'AFTER date_limite_depot');
+		$this->addColumnIfMissing('subventions_subvention', 'ref_financeur', array('type' => 'varchar', 'value' => '128') + $nullable, 'AFTER date_depot');
+		$this->addColumnIfMissing('subventions_subvention', 'canal_depot', array('type' => 'varchar', 'value' => '255') + $nullable, 'AFTER ref_financeur');
+		$this->addColumnIfMissing('subventions_subvention', 'date_reponse_attendue', $date, 'AFTER canal_depot');
 
 		// Financements
 		$this->addColumnIfMissing('subventions_financement', 'accounted', $flag);
@@ -1254,6 +1259,8 @@ class modSubventions extends DolibarrModules
 
 		// Paiements
 		$this->addColumnIfMissing('subventions_paiement', 'fk_bank', $integer);
+		// Versement rattaché à une écriture bancaire existante (fork le-feu-du-renard, 1.3.1-fdr.6)
+		$this->addColumnIfMissing('subventions_paiement', 'bank_external', $flag);
 		$this->addColumnIfMissing('subventions_paiement', 'fk_account', $integer);
 		$this->addColumnIfMissing('subventions_paiement', 'fk_paiement', $integer);
 		$this->addColumnIfMissing('subventions_paiement', 'num_paiement', array('type' => 'varchar', 'value' => '50') + $nullable);

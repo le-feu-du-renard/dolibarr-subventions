@@ -226,6 +226,42 @@ if (isModEnabled('subventions') && $user->hasRight('subventions', 'subvention', 
 	}
 }
 
+// Deposited subsidies waiting for an answer, the expected answer first (fork le-feu-du-renard, 1.3.1-fdr.6)
+if (isModEnabled('subventions') && $user->hasRight('subventions', 'subvention', 'read')) {
+	$sql = "SELECT s.rowid, s.ref, s.label, s.status, s.date_depot, s.date_reponse_attendue, s.montant_dem";
+	$sql .= " FROM ".MAIN_DB_PREFIX."subventions_subvention as s";
+	$sql .= " WHERE s.status = ".((int) Subvention::STATUS_VALIDATED);
+	$sql .= " AND s.entity IN (".getEntity('subvention').")";
+	$sql .= " ORDER BY s.date_reponse_attendue IS NULL, s.date_reponse_attendue ASC, s.date_depot ASC, s.rowid";
+	$resql = $db->query($sql);
+	if ($resql) {
+		$num = $db->num_rows($resql);
+		print '<table class="noborder centpercent">';
+		print '<tr class="liste_titre"><th colspan="2">'.$langs->trans("AwaitingAnswer").($num ? '<span class="badge marginleftonlyshort">'.$num.'</span>' : '').'</th>';
+		print '<th class="right">'.$langs->trans("DepositDate").'</th><th class="right">'.$langs->trans("ExpectedAnswerDate").'</th><th class="right">'.$langs->trans("AmountRequested").'</th></tr>';
+		if ($num > 0) {
+			while ($obj = $db->fetch_object($resql)) {
+				$substatic->id = $obj->rowid;
+				$substatic->ref = $obj->ref;
+				$substatic->label = $obj->label;
+				$substatic->status = $obj->status;
+				$answer = $db->jdate($obj->date_reponse_attendue);
+				print '<tr class="oddeven"><td class="nowrap">'.$substatic->getNomUrl(1).'</td>';
+				print '<td class="tdoverflowmax200" title="'.dol_escape_htmltag($obj->label).'">'.dol_escape_htmltag($obj->label).'</td>';
+				print '<td class="right nowrap">'.dol_print_date($db->jdate($obj->date_depot), 'day').'</td>';
+				print '<td class="right nowrap'.($answer && $answer < dol_now() ? ' error' : '').'">'.dol_print_date($answer, 'day').'</td>';
+				print '<td class="right nowrap">'.price((float) $obj->montant_dem, 0, $langs, 1, -1, 0, $conf->currency).'</td></tr>';
+			}
+		} else {
+			print '<tr class="oddeven"><td colspan="5" class="opacitymedium">'.$langs->trans("NoSubsidy").'</td></tr>';
+		}
+		print "</table><br>";
+		$db->free($resql);
+	} else {
+		dol_print_error($db);
+	}
+}
+
 // Draft subsidy
 if (isModEnabled('subventions') && $user->hasRight('subventions', 'subvention', 'read')) {
 		

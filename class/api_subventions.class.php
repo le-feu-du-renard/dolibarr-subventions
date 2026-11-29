@@ -45,10 +45,10 @@ dol_include_once('/subventions/lib/subventions.lib.php');
 class Subventions extends DolibarrApi
 {
 	/** @var string[] Fields of a subsidy a client may write */
-	private static $SUBSIDY_FIELDS = array('label', 'fk_soc', 'fk_project', 'description', 'evaluation', 'date_attendue', 'date_limite_depot', 'date_d_projet', 'date_f_projet', 'date_bilan', 'note_public', 'note_private');
+	private static $SUBSIDY_FIELDS = array('label', 'fk_soc', 'fk_project', 'description', 'evaluation', 'date_attendue', 'date_limite_depot', 'date_depot', 'ref_financeur', 'canal_depot', 'date_reponse_attendue', 'date_d_projet', 'date_f_projet', 'date_bilan', 'note_public', 'note_private');
 
 	/** @var string[] Date fields, given as 'YYYY-MM-DD' or a timestamp */
-	private static $DATE_FIELDS = array('date_attendue', 'date_limite_depot', 'date_d_projet', 'date_f_projet', 'date_bilan', 'date_engagement', 'date_ouverture', 'date_limite', 'date_verification');
+	private static $DATE_FIELDS = array('date_attendue', 'date_limite_depot', 'date_depot', 'date_reponse_attendue', 'date_d_projet', 'date_f_projet', 'date_bilan', 'date_engagement', 'date_ouverture', 'date_limite', 'date_verification');
 
 	/** @var string[] Fields of a funding scheme a client may write */
 	private static $SCHEME_FIELDS = array('label', 'fk_soc', 'fk_financeur', 'nature', 'recurrence', 'date_ouverture', 'date_limite', 'prochaine_session', 'montant_min', 'montant_max', 'taux_max', 'cofinancement', 'association_eligible', 'porteurs_eligibles', 'depenses_eligibles', 'criteres', 'zone', 'description', 'url', 'contact_public', 'date_verification', 'note_public', 'note_private');
@@ -104,7 +104,7 @@ class Subventions extends DolibarrApi
 				throw new RestException(400, 'Error in sqlfilters: '.$errormessage);
 			}
 		}
-		$allowedsort = array('t.rowid', 't.ref', 't.label', 't.date_limite_depot', 't.date_creation', 't.status');
+		$allowedsort = array('t.rowid', 't.ref', 't.label', 't.date_limite_depot', 't.date_depot', 't.date_reponse_attendue', 't.date_creation', 't.status');
 		$sql .= $this->db->order(in_array($sortfield, $allowedsort, true) ? $sortfield : 't.rowid', strtoupper((string) $sortorder) === 'ASC' ? 'ASC' : 'DESC');
 		$limit = max(1, min(1000, (int) $limit));
 		$sql .= $this->db->plimit($limit, $limit * max(0, (int) $page));
@@ -300,25 +300,38 @@ class Subventions extends DolibarrApi
 	}
 
 	/**
-	 * Deposit a prepared subsidy (draft to deposited); its fundings are deposited one by one
+	 * Deposit a prepared subsidy (draft to deposited); its fundings are deposited one by one.
+	 * The deposit day is today, or the date given (a request deposited earlier).
 	 *
-	 * @param int $id Id of the subsidy
-	 * @return array  The subsidy
+	 * @param int    $id   Id of the subsidy
+	 * @param string $date Day of the deposit, 'YYYY-MM-DD'; today when omitted {@from body}
+	 * @return array       The subsidy
 	 *
 	 * @url POST subsidies/{id}/deposit
+	 * @throws RestException 400 Bad date
 	 * @throws RestException 403 Not allowed
 	 * @throws RestException 404 Not found
 	 * @throws RestException 409 Not a draft
 	 */
-	public function depositSubsidy($id)
+	public function depositSubsidy($id, $date = '')
 	{
 		$subsidy = $this->fetchSubsidy($id);
 		if ((int) $subsidy->status !== Subvention::STATUS_DRAFT) {
 			$this->requireRight('subvention', 'write');
 			throw new RestException(409, 'Only a draft can be deposited (prepare a spotted one first)');
 		}
+		$day = $date !== '' && $date !== null ? $this->day($date, 'date') : null;
+		$data = $this->transition($id, 'validate', 'Only a draft can be deposited');
+		if ($day) {
+			$subsidy = $this->fetchSubsidy($id);
+			$subsidy->date_depot = $day;
+			if ($subsidy->update(DolibarrApiAccess::$user) <= 0) {
+				throw new RestException(500, 'Error when setting the deposit day', array_merge(array($subsidy->error), (array) $subsidy->errors));
+			}
+			$data = $this->subsidyData($this->fetchSubsidy($id), true);
+		}
 
-		return $this->transition($id, 'validate', 'Only a draft can be deposited');
+		return $data;
 	}
 
 	/**
@@ -459,6 +472,70 @@ class Subventions extends DolibarrApi
 		}
 
 		return $this->fundingData($this->fetchFunding($id));
+	}
+
+	/**
+	 * Record money of a granted funding that is already in the bank: a
+	 * payment linked to the existing bank line, nothing written in the bank
+	 * (the line keeps its own payment, its category and its reconciliation).
+	 * Deleting the payment later keeps the bank line.
+	 *
+	 * @param int    $id        Id of the funding
+	 * @param int    $bank_line Id of the bank line (a credit) {@from body}
+	 * @param float  $amount    Part of the line for this funding; the whole line when omitted {@from body}
+	 * @return array            The subsidy, with its payments
+	 *
+	 * @url POST fundings/{id}/received
+	 * @throws RestException 400 Bad bank line or amount
+	 * @throws RestException 403 Not allowed
+	 * @throws RestException 404 Not found
+	 * @throws RestException 409 Not granted, or bank line already linked
+	 */
+	public function receivedFunding($id, $bank_line, $amount = null)
+	{
+		$this->requireRight('paiement', 'write');
+		$funding = $this->fetchFunding($id);
+		if ((int) $funding->status !== Financement::STATUS_GRANTED) {
+			throw new RestException(409, 'Only a granted funding receives money');
+		}
+		if (!isModEnabled('banque')) {
+			throw new RestException(400, 'bank_line: the module Bank is off');
+		}
+		require_once DOL_DOCUMENT_ROOT.'/compta/bank/class/account.class.php';
+		$line = new AccountLine($this->db);
+		if ((int) $bank_line <= 0 || $line->fetch((int) $bank_line) <= 0) {
+			throw new RestException(400, 'bank_line: an existing bank line');
+		}
+		if ((float) $line->amount <= 0) {
+			throw new RestException(400, 'bank_line: a credit (money received)');
+		}
+		$resql = $this->db->query('SELECT rowid FROM '.MAIN_DB_PREFIX.'subventions_paiement WHERE fk_bank = '.((int) $line->id));
+		if ($resql && $this->db->num_rows($resql) > 0) {
+			throw new RestException(409, 'bank_line: already linked to a payment of a subsidy');
+		}
+		$value = $amount === null ? (float) $line->amount : (float) $amount;
+		if ($amount !== null && (!is_numeric($amount) || $value <= 0 || $value > (float) $line->amount)) {
+			throw new RestException(400, 'amount: positive, at most the amount of the bank line');
+		}
+
+		dol_include_once('/subventions/class/paiement.class.php');
+		$payment = new Paiement($this->db);
+		$payment->fk_sub = (int) $funding->fk_sub;
+		$payment->fk_fin = (int) $funding->id;
+		$payment->fk_soc = (int) $funding->fk_soc;
+		$payment->montant = $value;
+		$payment->datep = $line->dateo;
+		$payment->fk_account = (int) $line->fk_account;
+		$payment->fk_bank = (int) $line->id;
+		$resql = $this->db->query("SELECT id FROM ".MAIN_DB_PREFIX."c_paiement WHERE code = '".$this->db->escape((string) $line->fk_type)."' AND entity IN (".getEntity('c_paiement').")");
+		if ($resql && ($obj = $this->db->fetch_object($resql))) {
+			$payment->fk_paiement = (int) $obj->id;
+		}
+		if ($payment->create(DolibarrApiAccess::$user) <= 0) {
+			throw new RestException(500, 'Error when recording the payment', array_merge(array($payment->error), (array) $payment->errors));
+		}
+
+		return $this->subsidyData($this->fetchSubsidy($funding->fk_sub), true);
 	}
 
 	/**
@@ -1223,6 +1300,10 @@ class Subventions extends DolibarrApi
 			'fk_soc' => $subsidy->fk_soc ? (int) $subsidy->fk_soc : null,
 			'fk_project' => $subsidy->fk_project ? (int) $subsidy->fk_project : null,
 			'date_limite_depot' => $this->dayOut($subsidy->date_limite_depot),
+			'date_depot' => $this->dayOut($subsidy->date_depot),
+			'ref_financeur' => $subsidy->ref_financeur,
+			'canal_depot' => $subsidy->canal_depot,
+			'date_reponse_attendue' => $this->dayOut($subsidy->date_reponse_attendue),
 			'date_attendue' => $this->dayOut($subsidy->date_attendue),
 			'date_d_projet' => $this->dayOut($subsidy->date_d_projet),
 			'date_f_projet' => $this->dayOut($subsidy->date_f_projet),
@@ -1264,9 +1345,10 @@ class Subventions extends DolibarrApi
 		}
 		if (DolibarrApiAccess::$user->hasRight('subventions', 'paiement', 'read')) {
 			$data['payments'] = array();
-			$resql = $this->db->query('SELECT rowid, ref, montant, datep, fk_fin FROM '.MAIN_DB_PREFIX.'subventions_paiement WHERE fk_sub = '.((int) $subsidy->id).' ORDER BY datep, rowid');
+			$resql = $this->db->query('SELECT rowid, ref, montant, datep, fk_fin, fk_bank, bank_external FROM '.MAIN_DB_PREFIX.'subventions_paiement WHERE fk_sub = '.((int) $subsidy->id).' ORDER BY datep, rowid');
 			while ($resql && ($obj = $this->db->fetch_object($resql))) {
-				$data['payments'][] = array('id' => (int) $obj->rowid, 'ref' => $obj->ref, 'amount' => (float) $obj->montant, 'date' => $this->dayOut($this->db->jdate($obj->datep)), 'fk_fin' => $obj->fk_fin ? (int) $obj->fk_fin : null);
+				$data['payments'][] = array('id' => (int) $obj->rowid, 'ref' => $obj->ref, 'amount' => (float) $obj->montant, 'date' => $this->dayOut($this->db->jdate($obj->datep)), 'fk_fin' => $obj->fk_fin ? (int) $obj->fk_fin : null,
+					'bank_line' => $obj->fk_bank ? (int) $obj->fk_bank : null, 'bank_external' => (int) $obj->bank_external);
 			}
 		}
 

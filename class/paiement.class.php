@@ -135,6 +135,8 @@ class Paiement extends CommonObject
 		"fk_sub" => array("type" => "integer:Subvention:subventions/class/subvention.class.php", "label" => "ReferenceSubvention", "enabled" => "1", 'position' => 25, 'notnull' => 0, "visible" => "1", "help" => "PaymentSubventionRefHelp",),
 		"fk_fin" => array("type" => "integer:Financement:subventions/class/financement.class.php", "label" => "ReferenceFunding", "enabled" => "1", 'position' => 30, 'notnull' => 0, "visible" => "1", "help" => "PaymentFinancementRefHelp",),
 		"fk_bank" => array("type" => "integer", "label" => "BankTransaction", "enabled" => "isModEnabled('banque')", 'position' => 52, 'notnull' => 0, "visible" => "0",),
+		// 1: the bank line existed before the payment (fork le-feu-du-renard, 1.3.1-fdr.6): never deleted with it
+		"bank_external" => array("type" => "integer", "label" => "BankLineExternal", "enabled" => "isModEnabled('banque')", 'position' => 53, 'notnull' => 0, "visible" => "0", "default" => "0",),
 		"fk_account" => array("type" => "integer:Account:compta/bank/class/account.class.php:1:(t.clos:=:0)", "label" => "BankAccount", "picto" => "bank_account", "enabled" => "isModEnabled('banque')", 'position' => 53, 'notnull' => 0, "visible" => "1", "help" => "PaymentAccountHelp",),
 		"fk_paiement" => array("type" => "sellist:c_paiement:libelle:id::active=1", "label" => "PaymentMode", "enabled" => "1", 'position' => 54, 'notnull' => -1, "visible" => "1", "help" => "PaymentModeHelp",),
 		"num_paiement" => array("type" => "varchar(50)", "label" => "NumPayment", "enabled" => "1", 'position' => 55, 'notnull' => 0, "visible" => "1", "help" => "PaymentNumberHelp",),
@@ -159,6 +161,8 @@ class Paiement extends CommonObject
 	public $fk_sub;
 	public $fk_fin;
 	public $fk_bank;
+	/** @var int 1 when the bank line existed before the payment (kept when the payment is deleted) */
+	public $bank_external = 0;
 	public $fk_account;
 	public $fk_paiement;
 	public $num_paiement;
@@ -257,6 +261,10 @@ class Paiement extends CommonObject
 	{
 		$txlevel = $this->db->transaction_opened;
 		$this->db->begin();
+
+		// A payment given an existing bank line records money already in the bank
+		// (fork le-feu-du-renard, 1.3.1-fdr.6): nothing is written in the bank
+		$this->bank_external = !empty($this->fk_bank) ? 1 : 0;
 
 		$resultcreate = $this->createCommon($user, $notrigger);
 		if ($resultcreate <= 0) {
@@ -463,7 +471,8 @@ class Paiement extends CommonObject
 			if (!$is_accounted && $this->hasBookkeepingEntries($hasold ? (int) $oldobj->fk_bank : 0)) {
 				$is_accounted = true;
 			}
-			if (!$is_accounted) {
+			// A bank line that existed before the payment is never rewritten by it (fork le-feu-du-renard, 1.3.1-fdr.6)
+			if (!$is_accounted && empty($this->bank_external)) {
 				$resbank = $this->syncBankPaymentOnUpdate($user, $hasold ? $oldobj : null);
 				if ($resbank < 0) {
 					while ($this->db->transaction_opened > $txlevel) {
@@ -500,6 +509,11 @@ class Paiement extends CommonObject
 
 		$txlevel = $this->db->transaction_opened;
 		$this->db->begin();
+
+		// A bank line that existed before the payment belongs to the bank, not to the payment
+		if ($fk_bank > 0 && !empty($this->bank_external)) {
+			$fk_bank = 0;
+		}
 
 		if ($fk_bank > 0 && isModEnabled('banque')) {
 			require_once DOL_DOCUMENT_ROOT.'/compta/bank/class/account.class.php';

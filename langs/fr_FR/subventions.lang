@@ -544,3 +544,15 @@ UpcomingDeadlines=Dates limites à venir
 ErrorBadReview=Revue incomplète : projet, pertinence (0 à 3) et décision
 ErrorProjectRequired=Choisissez le projet
 SchemeFunderKind=Sorte de financeur
+
+# Fork le-feu-du-renard (1.3.1-fdr.6): tracking of the deposit
+DepositDate=Date de dépôt
+DepositDateHelp=Jour où la demande a été déposée ; rempli au passage « Déposée » s’il est vide
+FunderFileRef=Numéro du dossier
+FunderFileRefHelp=Numéro ou référence du dossier chez le financeur ou sur sa plateforme
+DepositChannel=Moyen de dépôt
+DepositChannelHelp=Plateforme, adresse e-mail, courrier… par où la demande a été déposée
+ExpectedAnswerDate=Réponse attendue le
+ExpectedAnswerDateHelp=Date à laquelle le financeur doit répondre (comité, commission…)
+AwaitingAnswer=Déposées, en attente de réponse
+BankLineExternal=Écriture bancaire déjà présente

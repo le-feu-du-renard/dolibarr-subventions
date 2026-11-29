@@ -9,7 +9,7 @@ container=${1:?"usage: $0 <container> [docker options]"}
 shift
 here=$(cd "$(dirname "$0")" && pwd)
 status=0
-for test in static overview spotted api dispositif; do
+for test in static overview spotted api dispositif depot; do
   printf '== %s\n' "$test"
   docker "$@" exec -i -u www-data "$container" php < "$here/${test}_test.php" | grep -v '^ok ' || status=1
 done
